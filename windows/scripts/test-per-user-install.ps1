@@ -66,6 +66,15 @@ try {
         }
     } finally { $hive.Dispose() }
 
+    # Start-Process can inherit the runner's environment when alternate credentials are used.
+    # In particular, Setup needs a temporary directory the target user can write to.
+    $env:USERPROFILE = $ProfilePath
+    $env:LOCALAPPDATA = $localAppData
+    $env:APPDATA = $roaming
+    $env:TEMP = Join-Path $localAppData 'Temp'
+    $env:TMP = $env:TEMP
+    New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
+
     $app = Join-Path $localAppData 'Programs\Clicksmith'
     $setup = Join-Path $PSScriptRoot 'Clicksmith-Setup-PerUser.exe'
     $uninstaller = Join-Path $app 'unins000.exe'
@@ -78,9 +87,11 @@ try {
     }
 
     Run $setup $flags
+    'Installation exit code 0' | Add-Content (Join-Path $PSScriptRoot 'steps.txt')
     $appKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F1C2C61-5D7A-4F5B-9F64-2B3E1C0A1D2C}_is1'
     if (-not (Test-Path -LiteralPath $appKey)) { throw 'Expected a per-user uninstall entry.' }
     Run $setup $flags
+    'Reinstallation exit code 0' | Add-Content (Join-Path $PSScriptRoot 'steps.txt')
     foreach ($name in 'Clicksmith.exe', 'Clicksmith.Engine.exe', 'hostfxr.dll', 'PresentationFramework.dll') {
         if (-not (Test-Path -LiteralPath (Join-Path $app $name))) { throw "Missing $name." }
     }
@@ -106,6 +117,7 @@ try {
     $result = Join-Path $dir 'result.txt'
     if (-not (Test-Path $result)) { throw "The standard-user PowerShell process returned $($test.ExitCode) without a test result." }
     $message = Get-Content $result -Raw
+    Get-Content (Join-Path $dir 'steps.txt') -ErrorAction SilentlyContinue
     Write-Host $message
     if ($test.ExitCode -ne 0 -or $message.Trim() -ne 'Standard user installation, reinstallation and uninstallation passed.') {
         Get-Content (Join-Path $dir 'setup.log') -Tail 30 -ErrorAction SilentlyContinue
