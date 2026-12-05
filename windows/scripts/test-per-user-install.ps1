@@ -5,6 +5,18 @@ $password = 'Aa1!' + [guid]::NewGuid().ToString('N')
 $localUser = New-LocalUser -Name $user -Password (ConvertTo-SecureString $password -AsPlainText -Force)
 $dir = Join-Path $env:PUBLIC "Documents\$user"
 try {
+    Add-Type -TypeDefinition @"
+using System.Runtime.InteropServices;
+using System.Text;
+public static class ClicksmithTestProfile
+{
+    [DllImport("userenv.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    public static extern int CreateProfile(string sid, string name, StringBuilder path, uint pathSize);
+}
+"@
+    $profile = [Text.StringBuilder]::new(1024)
+    $result = [ClicksmithTestProfile]::CreateProfile($localUser.SID.Value, $user, $profile, [uint32]$profile.Capacity)
+    if ($result -ne 0) { throw ('CreateProfile failed with HRESULT 0x{0:X8}.' -f $result) }
     Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $localUser
     New-Item -ItemType Directory $dir | Out-Null
     icacls.exe $dir /grant ('*{0}:(OI)(CI)M' -f $localUser.SID.Value) | Out-Null
