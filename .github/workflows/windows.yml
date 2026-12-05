@@ -88,13 +88,13 @@ jobs:
           $numeric = ($version -replace '-.*$', '') + '.0'
           & $env:CLICKSMITH_ISCC /Q /DStandalone "/DAppVersion=$version" "/DNumericVersion=$numeric" "/DStage=$stage" "/DOutputDir=$output" installer/Clicksmith.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Verify install, reinstall, and uninstall as a standard user
-        run: ./scripts/test-per-user-install.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: Clicksmith-PerUser-unsigned-test
           path: windows/build/per-user/Clicksmith-Setup-PerUser.exe
           if-no-files-found: error
+      - name: Verify install, reinstall, and uninstall as a standard user
+        run: ./scripts/test-per-user-install.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: Clicksmith-Intune-unsigned-test

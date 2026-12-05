@@ -20,7 +20,8 @@ try {
         throw 'Test must run as a standard user.'
     }
 
-    $app = Join-Path $env:LOCALAPPDATA 'Programs\Clicksmith'
+    $localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
+    $app = Join-Path $localAppData 'Programs\Clicksmith'
     $setup = Join-Path $PSScriptRoot 'Clicksmith-Setup-PerUser.exe'
     $uninstaller = Join-Path $app 'unins000.exe'
     $log = Join-Path $PSScriptRoot 'setup.log'
@@ -46,22 +47,24 @@ try {
     exit 1
 }
 '@ | Set-Content (Join-Path $dir 'check.ps1')
-    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "{0}"' -f (Join-Path $dir 'check.ps1'))
-    Register-ScheduledTask -TaskName $user -Action $action -User "$env:COMPUTERNAME\$user" -Password $password -RunLevel Limited | Out-Null
-    Start-ScheduledTask -TaskName $user
+    $credentials = [PSCredential]::new("$env:COMPUTERNAME\$user", (ConvertTo-SecureString $password -AsPlainText -Force))
+    $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $arguments = '-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "{0}"' -f (Join-Path $dir 'check.ps1')
+    $test = Start-Process -FilePath $powershell -ArgumentList $arguments -WorkingDirectory $dir -Credential $credentials -LoadUserProfile -PassThru
+    if (-not $test.WaitForExit(90000)) {
+        $test.Kill()
+        Get-Content (Join-Path $dir 'setup.log') -Tail 30 -ErrorAction SilentlyContinue
+        throw 'Standard user installation test timed out.'
+    }
     $result = Join-Path $dir 'result.txt'
-    $deadline = (Get-Date).AddMinutes(4)
-    while (-not (Test-Path $result) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
-    if (-not (Test-Path $result)) { throw "Test did not finish. Task result: $((Get-ScheduledTaskInfo -TaskName $user).LastTaskResult)" }
+    if (-not (Test-Path $result)) { throw "The standard-user PowerShell process returned $($test.ExitCode) without a test result." }
     $message = Get-Content $result -Raw
     Write-Host $message
-    if ($message.Trim() -ne 'Standard user installation, reinstallation and uninstallation passed.') {
+    if ($test.ExitCode -ne 0 -or $message.Trim() -ne 'Standard user installation, reinstallation and uninstallation passed.') {
         Get-Content (Join-Path $dir 'setup.log') -Tail 30 -ErrorAction SilentlyContinue
         throw 'Standard user installation test failed.'
     }
 } finally {
-    Stop-ScheduledTask -TaskName $user -ErrorAction SilentlyContinue
-    Unregister-ScheduledTask -TaskName $user -Confirm:$false -ErrorAction SilentlyContinue
     Remove-LocalUser -Name $user
     if (Test-Path $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
 }
