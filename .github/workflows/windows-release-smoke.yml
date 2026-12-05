@@ -1,0 +1,42 @@
+name: Verify published Windows installer
+on:
+  push:
+    branches: ['codex/windows-intune-hardening']
+    paths: ['.github/workflows/windows-release-smoke.yml', 'windows/scripts/test-per-user-install.ps1']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: GitHub release tag
+        required: true
+      sha256:
+        description: SHA-256 of Clicksmith-Setup-PerUser.exe
+        required: true
+permissions:
+  contents: read
+jobs:
+  release-smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    env:
+      CLICKSMITH_RELEASE_TAG: ${{ inputs.tag || 'per-user-v2.5.0-beta.2' }}
+      CLICKSMITH_RELEASE_SHA: ${{ inputs.sha256 || 'e678f37aae8209337da6be6f9c1bd62b5df400ed64f8bea19355f187cabbcdb1' }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fetch and verify the release binary, then install and remove as a standard user
+        run: |
+          $tag = $env:CLICKSMITH_RELEASE_TAG
+          $sha = $env:CLICKSMITH_RELEASE_SHA
+          if ($tag -notmatch '^[A-Za-z0-9][A-Za-z0-9.-]*$' -or $sha -notmatch '^[a-fA-F0-9]{64}$') {
+            throw 'Invalid release tag or SHA-256.'
+          }
+          $installer = Join-Path $env:RUNNER_TEMP 'Clicksmith-Setup-PerUser.exe'
+          Invoke-WebRequest "https://github.com/samuelort/clicksmith/releases/download/$tag/Clicksmith-Setup-PerUser.exe" -OutFile $installer
+          ./scripts/test-per-user-install.ps1 -Installer $installer -ExpectedSha256 $sha

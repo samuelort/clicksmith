@@ -1,5 +1,12 @@
 # Test in a temporary local user's session without adding that user to Administrators.
+param(
+    [string]$Installer = (Join-Path $PWD 'build/per-user/Clicksmith-Setup-PerUser.exe'),
+    [string]$ExpectedSha256
+)
 $ErrorActionPreference = 'Stop'
+$actualHash = (Get-FileHash -LiteralPath $Installer -Algorithm SHA256).Hash
+if ($ExpectedSha256 -and $actualHash -ne $ExpectedSha256) { throw 'Installer SHA-256 mismatch.' }
+Write-Host "Installer SHA-256: $actualHash"
 $user = 'ClicksmithSmoke-' + [guid]::NewGuid().ToString('N').Substring(0, 4)
 $password = 'Aa1!' + [guid]::NewGuid().ToString('N')
 $localUser = New-LocalUser -Name $user -Password (ConvertTo-SecureString $password -AsPlainText -Force)
@@ -14,14 +21,14 @@ public static class ClicksmithTestProfile
     public static extern int CreateProfile(string sid, string name, StringBuilder path, uint pathSize);
 }
 "@
-    $profile = [Text.StringBuilder]::new(1024)
+    $profile = [Text.StringBuilder]::new(260)
     $result = [ClicksmithTestProfile]::CreateProfile($localUser.SID.Value, $user, $profile, [uint32]$profile.Capacity)
     if ($result -ne 0) { throw ('CreateProfile failed with HRESULT 0x{0:X8}.' -f $result) }
     Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $localUser
     New-Item -ItemType Directory $dir | Out-Null
     icacls.exe $dir /grant ('*{0}:(OI)(CI)M' -f $localUser.SID.Value) | Out-Null
     if ($LASTEXITCODE) { throw 'Unable to give the test account access to its scratch folder.' }
-    Copy-Item build/per-user/Clicksmith-Setup-PerUser.exe $dir
+    Copy-Item -LiteralPath $Installer -Destination (Join-Path $dir 'Clicksmith-Setup-PerUser.exe')
     @'
 $ErrorActionPreference = 'Stop'
 try {
@@ -52,6 +59,8 @@ try {
     }
 
     Run $setup $flags
+    $appKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F1C2C61-5D7A-4F5B-9F64-2B3E1C0A1D2C}_is1'
+    if (-not (Test-Path -LiteralPath $appKey)) { throw 'Expected a per-user uninstall entry.' }
     Run $setup $flags
     foreach ($name in 'Clicksmith.exe', 'Clicksmith.Engine.exe', 'hostfxr.dll', 'PresentationFramework.dll') {
         if (-not (Test-Path -LiteralPath (Join-Path $app $name))) { throw "Missing $name." }
@@ -59,7 +68,7 @@ try {
     if (Test-Path -LiteralPath (Join-Path $app 'managed-install')) { throw 'Unexpected managed-install marker.' }
     Run (Join-Path $app 'Clicksmith.Engine.exe') '--stop-installed-processes'
     Run $uninstaller '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
-    if (Test-Path (Join-Path $app 'Clicksmith.exe')) { throw 'Clicksmith.exe was not removed.' }
+    if ((Test-Path (Join-Path $app 'Clicksmith.exe')) -or (Test-Path -LiteralPath $appKey)) { throw 'Uninstall left the app registered.' }
     'Standard user installation, reinstallation and uninstallation passed.' | Set-Content (Join-Path $PSScriptRoot 'result.txt')
 } catch {
     $_ | Out-String | Set-Content (Join-Path $PSScriptRoot 'result.txt')
