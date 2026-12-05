@@ -6,7 +6,7 @@ Give every mouse button a job — a shortcut, a media key, an app or a snippet �
 
 <p align="center">
   <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-6d645b?style=flat-square">
-  <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8-a0603a?style=flat-square">
+  <img alt=".NET 10" src="https://img.shields.io/badge/.NET-8-a0603a?style=flat-square">
   <img alt="Beta" src="https://img.shields.io/badge/status-beta-a8782c?style=flat-square">
 </p>
 
@@ -34,9 +34,9 @@ It downloads the newest Windows release for your PC, checks its SHA-256, and run
 
 **2. Setup.exe.** Download `Clicksmith-Setup-<version>.exe` from [Releases](https://github.com/samuelort/clicksmith/releases) and run it.
 
-**3. From source** (for developers): open the `windows` folder and run `install.cmd` (needs the .NET 8 SDK; the installer offers to install it).
+**3. From source** (for developers): open the `windows` folder and run `install.cmd` (needs the .NET 10 SDK; the installer offers to install it).
 
-The prebuilt app needs the free **.NET 8 Desktop Runtime**; every installer checks for it and offers to install it with winget.
+The prebuilt app needs the free **.NET 10 Desktop Runtime**; every installer checks for it and offers to install it with winget.
 
 > **SmartScreen:** Clicksmith isn't code-signed yet, so Windows may show *“Windows protected your PC”* for Setup.exe. Choose **More info › Run anyway** — or use the terminal install, which verifies the download itself.
 
@@ -49,6 +49,10 @@ The prebuilt app needs the free **.NET 8 Desktop Runtime**; every installer chec
 | `uninstall.cmd` | Remove Clicksmith (`-Purge` also removes your setup and backups) |
 
 Updating an installed copy: **Settings › Updates › Download and install.**
+
+## Managed Windows computers
+
+For IT-managed installation on Windows 11, use the [Intune deployment guide](docs/INTUNE.md).
 
 ## What it does
 
@@ -79,7 +83,7 @@ Windows' own mouse driver only passes the five standard buttons to apps; extra b
 - Clicksmith never logs which buttons you press or what you type.
 - Every action needs a physical button press.
 - **Open app** only launches programs installed in Program Files or AppData\Programs — never command shells or script hosts.
-- **Type text** is skipped in password fields and on Windows sign-in prompts. Don't store passwords in snippets — they're saved unencrypted.
+- **Type text** is skipped in password fields, on sign-in prompts and when the focused field cannot be verified. Don't store passwords in snippets — they're saved unencrypted.
 - **Ctrl+Alt+Shift+F12** pauses everything instantly, and stays on while left/right click can be changed.
 
 ## Known limits

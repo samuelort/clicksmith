@@ -80,16 +80,17 @@ function Test-PackageFiles {
     "All $($expected.Count) package files verified"
 }
 
-# .NET 8 Desktop Runtime (what the prebuilt app needs; the SDK includes it).
+# Detect the Desktop Runtime for the native architecture selected for this package.
 function Test-DesktopRuntime {
-    foreach ($base in @("$env:ProgramFiles\dotnet", "$env:ProgramW6432\dotnet", "${env:ProgramFiles(x86)}\dotnet")) {
-        if (-not $base) { continue }
-        $dir = Join-Path $base 'shared\Microsoft.WindowsDesktop.App'
-        if (Test-Path $dir) {
-            $v = Get-ChildItem $dir -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(\d+)\.' -and [int]$Matches[1] -ge 8 } | Select-Object -First 1
-            if ($v) { return $v.Name }
+    $arch = (Get-RuntimeId).Substring(4)
+    $registry = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+    try {
+        $key = $registry.OpenSubKey("SOFTWARE\dotnet\Setup\InstalledVersions\$arch\sharedfx\Microsoft.WindowsDesktop.App")
+        if ($key) {
+            try { return $key.GetValueNames() | Where-Object { $_ -match '^10\.0\.\d+$' } | Sort-Object { [version]$_ } -Descending | Select-Object -First 1 }
+            finally { $key.Dispose() }
         }
-    }
+    } finally { $registry.Dispose() }
     return $null
 }
 
@@ -213,18 +214,23 @@ function Read-EngineStatus {
 
 function Start-EngineAndWait([string]$version) {
     $engine = Join-Path $script:InstallDir 'Clicksmith.Engine.exe'
-    Start-Process -FilePath $engine -WorkingDirectory $script:InstallDir
-    $started = (Get-Date).ToUniversalTime().AddSeconds(-2)
+    $process = Start-Process -FilePath $engine -WorkingDirectory $script:InstallDir -PassThru
+    try {
+        $started = $process.StartTime.ToUniversalTime()
+    } catch { throw 'The engine exited before it reported its status.' }
     for ($i = 0; $i -lt 50; $i++) {
         Start-Sleep -Milliseconds 200
         $s = Read-EngineStatus
-        if ($s -and $s.version -eq $version) {
+        if ($process.HasExited) { throw "The engine exited with code $($process.ExitCode)." }
+        if ($s -and $s.version -eq $version -and $s.pid -eq $process.Id) {
             # PowerShell 7 turns ISO dates into DateTime; Windows PowerShell keeps the string.
             if ($s.heartbeat -is [datetime]) { $beat = $s.heartbeat.ToUniversalTime() }
             else { $beat = [DateTimeOffset]::Parse([string]$s.heartbeat, [Globalization.CultureInfo]::InvariantCulture).UtcDateTime }
             if ($beat -ge $started) {
-                if (-not $s.hookActive) { throw 'The engine started but Windows refused the mouse hook.' }
-                return "Engine $version is listening"
+                if ($s.hookActive) { return "Engine $version is listening" }
+                if ($s.lastError -like 'Windows refused the mouse hook*') {
+                    throw 'The engine started but Windows refused the mouse hook.'
+                }
             }
         }
     }

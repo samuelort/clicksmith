@@ -60,7 +60,7 @@ internal sealed class SettingsPage
     {
         var engineAtLogin = EngineControl.RunsAtLogin("Clicksmith Engine");
         var appAtLogin = EngineControl.RunsAtLogin("Clicksmith");
-        var startup = Group("Startup",
+        var startup = ManagedPolicy.Current.IsManaged ? Group("Startup", Ui.Caption("Startup is managed by your organisation.")) : Group("Startup",
             Ui.Toggle(engineAtLogin, on =>
             {
                 _s.EngineMessage = EngineControl.SetRunAtLogin("Clicksmith Engine", EngineControl.EnginePath, on);
@@ -81,21 +81,22 @@ internal sealed class SettingsPage
                 Ui.Combo(new[] { 1000, 2000, 3000, 5000 }.Select(v => ($"{v / 1000.0:0.#} s", v)), S.WakeRecoveryDelayMs, v => _s.Update(c => c.Settings.WakeRecoveryDelayMs = v), 110, "Wake delay")));
 
         var safety = Group("Safety",
+            !ManagedPolicy.Current.PermitsPrimaryButtons ? Ui.Caption("Your organisation keeps left and right click available.") : null,
             Ui.Toggle(S.EmergencyHotKeyEffective, v => _s.Update(c => c.Settings.EmergencyHotKeyEnabled = v), "Emergency pause with Ctrl+Alt+Shift+F12", !S.AllowPrimarySuppression, "emergency"),
-            Ui.Toggle(S.AllowPrimarySuppression, v =>
+            ManagedPolicy.Current.PermitsPrimaryButtons ? Ui.Toggle(S.AllowPrimarySuppression, v =>
             {
                 if (v && !Dialogs.Confirm(_w, "Allow changing left and right click?",
-                        "A wrong mapping could leave you without a working click. Ctrl+Alt+Shift+F12 always pauses Clicksmith and stays on while this is allowed. Stopping the engine also restores normal clicks.",
+                        "A wrong mapping could leave you without a working click. You can block these clicks only when Windows registers Ctrl+Alt+Shift+F12 for emergency pause. Stopping the engine also restores normal clicks.",
                         "Allow", true)) { _w.Render(); return; }
                 _s.Update(c =>
                 {
                     c.Settings.AllowPrimarySuppression = v;
                     if (!v) foreach (var p in c.Profiles) p.Mappings.RemoveAll(m => ClickButtons.IsPrimary(m.Button));
                 });
-            }, "Allow changing left and right click", key: "primary"),
-            Ui.Caption(S.AllowPrimarySuppression
-                ? "The emergency shortcut stays on while this is allowed, so you can't lock yourself out. Turning this off removes left/right mappings."
-                : "Left and right click always keep working normally."));
+            }, "Allow changing left and right click", key: "primary") : null,
+            ManagedPolicy.Current.PermitsPrimaryButtons ? Ui.Caption(S.AllowPrimarySuppression
+                ? "If Windows cannot register the emergency shortcut, left and right click keep working normally. Turning this off removes left/right mappings."
+                : "Left and right click always keep working normally.") : null);
 
         var appearance = Group("Appearance",
             Ui.Toggle(S.ShowTrayIcon, v => _s.Update(c => c.Settings.ShowTrayIcon = v), "Show Clicksmith in the system tray", key: "tray"),
@@ -235,6 +236,9 @@ internal sealed class SettingsPage
 
     private UIElement Updates()
     {
+        if (ManagedPolicy.Current.IsManaged)
+            return Group("Version", Line("Clicksmith", ClicksmithInfo.DisplayVersion),
+                Ui.Caption("Updates are managed by your organisation."));
         UIElement status = _busy ? Ui.Row(Ui.S, Ui.Spinner(), Ui.T(_progress ?? "Checking GitHub…", 13, brush: Theme.Sub))
             : _updateMessage is { } m ? Ui.T(m, 13, wrap: true)
             : Ui.Caption("Clicksmith only contacts GitHub when you press Check, or at start-up if you turn that on below.");

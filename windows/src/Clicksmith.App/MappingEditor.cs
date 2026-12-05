@@ -55,7 +55,7 @@ internal sealed class MappingEditor : Window
 
     private bool IsKey => _m.Button == ClickButton.Key;
     private bool Primary => ClickButtons.IsPrimary(_m.Button);
-    private bool CanBlock => IsKey || !Primary || _s.Config.Settings.AllowPrimarySuppression;
+    private bool CanBlock => IsKey || !Primary || _s.CanChangePrimaryButtons;
 
     // ---------- Build ----------
 
@@ -116,7 +116,7 @@ internal sealed class MappingEditor : Window
 
     private UIElement TriggerPicker()
     {
-        var options = ClickButtons.All.Where(b => !ClickButtons.IsPrimary(b) || _s.Config.Settings.AllowPrimarySuppression)
+        var options = ClickButtons.All.Where(b => !ClickButtons.IsPrimary(b) || _s.CanChangePrimaryButtons)
             .Select(b => (ClickButtons.Name(b), b)).ToList();
         options.Add(("Extra button (F13–F24)", ClickButton.Key));
         var button = Ui.Combo(options, _m.Button, b =>
@@ -280,13 +280,17 @@ internal sealed class ActionEditor
             ("Keyboard shortcut", ActionKind.Shortcut), ("Media key", ActionKind.MediaKey), ("Open app", ActionKind.OpenApp),
             ("Type text", ActionKind.TypeText), ("Nothing (disable)", ActionKind.Nothing)
         };
-        var kind = Ui.Combo(kinds, _a.Kind, k =>
+        var allowed = kinds.Where(k => ManagedPolicy.Current.Allows(k.Item2) || k.Item2 == _a.Kind);
+        var kind = Ui.Combo(allowed, _a.Kind, k =>
         {
             _a.Kind = k;
             if (k == ActionKind.MediaKey && _a.Media is null) _a.Media = MediaKey.PlayPause;
             _rebuild();
         }, 180, "Action");
         kind.Uid = "kind:" + _key;
+
+        if (!ManagedPolicy.Current.Allows(_a.Kind))
+            return Ui.Col(Ui.S, kind, Ui.Caption("Your organisation has disabled this action. Choose another action to use this button."));
 
         UIElement? detail = _a.Kind switch
         {
@@ -302,7 +306,7 @@ internal sealed class ActionEditor
         var box = Ui.Input(_a.Text ?? "", t => { _a.Text = t; counter.Text = $"{t.Length}/{ButtonAction.MaxTextLength} characters · typed into the app in front"; _changed(); }, double.NaN, true, "Text to type");
         box.MaxLength = ButtonAction.MaxTextLength;
         return Ui.Col(Ui.S, first, box, counter,
-            Ui.Caption("Don't store passwords here: the text is saved unencrypted. Clicksmith never types into password fields or Windows sign-in prompts."));
+            Ui.Caption("Don't store passwords here: the text is saved unencrypted. Clicksmith skips text when it cannot verify the focused field."));
     }
 
     private UIElement AppPicker()

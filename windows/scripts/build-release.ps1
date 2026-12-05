@@ -2,7 +2,7 @@
 .SYNOPSIS
   Builds the prebuilt release: one package per CPU architecture (zip), release-windows.json and
   SHA256SUMS.txt in build\release, plus staged folders for Setup.exe. Used by GitHub Actions and
-  works locally with the .NET 8 SDK.
+  works locally with the .NET 10 SDK.
 #>
 [CmdletBinding()]
 param([string[]]$Rids = @('win-x64', 'win-arm64'))
@@ -29,7 +29,7 @@ function Run([string]$file, [string]$arguments) {
 
 # Self-test once on the build machine before packaging anything.
 Run 'dotnet' "build `"$src\Clicksmith.SelfTest\Clicksmith.SelfTest.csproj`" -c Release -nologo"
-Run 'dotnet' "`"$src\Clicksmith.SelfTest\bin\Release\net8.0\Clicksmith.SelfTest.dll`""
+Run 'dotnet' "`"$src\Clicksmith.SelfTest\bin\Release\net10.0\Clicksmith.SelfTest.dll`""
 
 $artifacts = @()
 foreach ($rid in $Rids) {
@@ -50,7 +50,7 @@ foreach ($rid in $Rids) {
     Set-Content -Path (Join-Path $pkg 'README.txt') -Encoding utf8 -Value @"
 Clicksmith $version for Windows ($rid)
 
-Double-click install.cmd. It verifies every file, checks for the .NET 8 Desktop Runtime
+Double-click install.cmd. It verifies every file, checks for the .NET 10 Desktop Runtime
 (and offers to install it), backs up your setup, installs to your user folder without
 administrator rights, and opens Clicksmith.
 

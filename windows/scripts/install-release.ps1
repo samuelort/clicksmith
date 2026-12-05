@@ -18,17 +18,17 @@ $appDir = Join-Path $script:Root 'app'
 Start-Log "$Title $version (package)"
 Show-Banner "$Title $version for Windows $($script:Dot) log: $($script:LogFile)"
 
-# .NET 8 Desktop Runtime (asked up front, before the step loader starts).
+# .NET 10 Desktop Runtime (asked up front, before the step loader starts).
 if (-not (Test-DesktopRuntime)) {
-    Write-Line "  $($script:Sand)Clicksmith needs the free Microsoft .NET 8 Desktop Runtime (about 55 MB, installed once).$($script:R)"
+    Write-Line "  $($script:Sand)Clicksmith needs the free Microsoft .NET 10 Desktop Runtime.$($script:R)"
     if (Get-Command winget -ErrorAction SilentlyContinue) {
         $answer = Read-Host '  Install it with winget now? Windows may ask for permission. [Y/n]'
         if ($answer -eq '' -or $answer -match '^[Yy]') {
-            & winget install --id Microsoft.DotNet.DesktopRuntime.8 -e --accept-source-agreements --accept-package-agreements
+            & winget install --id Microsoft.DotNet.DesktopRuntime.10 -e --accept-source-agreements --accept-package-agreements
         }
     }
     if (-not (Test-DesktopRuntime)) {
-        Write-Line '  Install ".NET Desktop Runtime 8" from https://dotnet.microsoft.com/download/dotnet/8.0 and run this again.'
+        Write-Line '  Install ".NET Desktop Runtime 10" from https://dotnet.microsoft.com/download/dotnet/10.0 and run this again.'
         exit 1
     }
     Write-Line

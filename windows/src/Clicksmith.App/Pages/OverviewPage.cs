@@ -64,6 +64,8 @@ internal sealed class OverviewPage
         if (_s.SaveError is { } se) Add(Ui.Banner(BannerKind.Error, se));
         if (_s.EngineMessage is { } em) Add(Ui.Banner(BannerKind.Error, em));
         if (_s.Status?.LastError is { } er && _s.EngineRunning) Add(Ui.Banner(BannerKind.Warning, er, "Diagnostics", () => _w.OpenSettings(4)));
+        if (_s.CanChangePrimaryButtons && _s.EngineRunning && _s.Status?.EmergencyHotKeyRegistered == false)
+            Add(Ui.Banner(BannerKind.Warning, "Windows couldn't register emergency pause. Left and right click are unchanged.", "Diagnostics", () => _w.OpenSettings(4)));
         if (_s.Status?.ExtraKeysUnavailable is { Count: > 0 } busy && _s.EngineRunning)
             Add(Ui.Banner(BannerKind.Warning, $"{string.Join(", ", busy)} is used by another app, so that extra button can't be read."));
         if (SettingsPage.UpdateAvailable is { } upd)

@@ -1,9 +1,9 @@
 ; Clicksmith for Windows - Setup.exe (Inno Setup 6.3+). Built by GitHub Actions:
-;   ISCC /DAppVersion=2.5.0-beta.1 /DNumericVersion=2.5.0.0 /DStage=..\build\pkg /DOutputDir=..\build\release Clicksmith.iss
+;   ISCC /DAppVersion=2.5.0-beta.2 /DNumericVersion=2.5.0.0 /DStage=..\build\pkg /DOutputDir=..\build\release Clicksmith.iss
 ; Per-user install (no administrator rights), same folder as the terminal installer.
 
 #ifndef AppVersion
-  #define AppVersion "2.5.0-beta.1"
+  #define AppVersion "2.5.0-beta.2"
 #endif
 #ifndef NumericVersion
   #define NumericVersion "2.5.0.0"
@@ -51,8 +51,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 StartEngine=Start Clicksmith Engine when I sign in
 OpenApp=Open Clicksmith
-NeedRuntime=Clicksmith needs the free Microsoft .NET 8 Desktop Runtime (about 55 MB, installed once).%n%nInstall it now with winget? Windows may ask for permission.
-RuntimeMissing=.NET 8 Desktop Runtime is still missing. The download page opens now; run Setup again afterwards.
+NeedRuntime=Clicksmith needs the free Microsoft .NET 10 Desktop Runtime.%n%nInstall it now with winget? Windows may ask for permission.
+RuntimeMissing=.NET 10 Desktop Runtime is still missing. The download page opens now; run Setup again afterwards.
 
 [Tasks]
 Name: "startengine"; Description: "{cm:StartEngine}"
@@ -97,7 +97,7 @@ begin
     try
       repeat
         if (Rec.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0) and (Length(Rec.Name) > 1) and
-           (StrToIntDef(Copy(Rec.Name, 1, Pos('.', Rec.Name) - 1), 0) >= 8) then
+           (StrToIntDef(Copy(Rec.Name, 1, Pos('.', Rec.Name) - 1), 0) >= 10) then
           Result := True;
       until Result or not FindNext(Rec);
     finally
@@ -115,11 +115,11 @@ begin
   if RuntimeInstalled() then Exit;
   Winget := ExpandConstant('{localappdata}\Microsoft\WindowsApps\winget.exe');
   if FileExists(Winget) and (MsgBox(CustomMessage('NeedRuntime'), mbConfirmation, MB_YESNO) = IDYES) then
-    Exec(Winget, 'install --id Microsoft.DotNet.DesktopRuntime.8 -e --accept-source-agreements --accept-package-agreements', '', SW_SHOW, ewWaitUntilTerminated, Code);
+    Exec(Winget, 'install --id Microsoft.DotNet.DesktopRuntime.10 -e --accept-source-agreements --accept-package-agreements', '', SW_SHOW, ewWaitUntilTerminated, Code);
   if not RuntimeInstalled() then
   begin
     MsgBox(CustomMessage('RuntimeMissing'), mbInformation, MB_OK);
-    ShellExec('open', 'https://dotnet.microsoft.com/download/dotnet/8.0', '', '', SW_SHOWNORMAL, ewNoWait, Code);
+    ShellExec('open', 'https://dotnet.microsoft.com/download/dotnet/10.0', '', '', SW_SHOWNORMAL, ewNoWait, Code);
     Result := False;
   end;
 end;

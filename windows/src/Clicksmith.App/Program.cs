@@ -44,7 +44,7 @@ internal static class Program
         var startHidden = args.Contains("--tray") && state.Config.Settings.ShowTrayIcon && state.Config.Settings.OnboardingCompleted;
         if (!startHidden) window.ShowAndActivate();
 
-        if (state.Config.Settings.CheckForUpdatesOnStart)
+        if (!ManagedPolicy.Current.IsManaged && state.Config.Settings.CheckForUpdatesOnStart)
         {
             _ = UpdateChecker.CheckAsync().ContinueWith(t =>
             {

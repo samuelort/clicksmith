@@ -7,10 +7,29 @@ public sealed class RouterSnapshot
     public CompiledConfig Config { get; init; } = new(ClicksmithConfig.CreateDefault());
     public bool Active { get; init; } = true;
     public string? App { get; init; }
+    public nint Window { get; init; }
+    public long Revision { get; init; }
+    public bool EmergencyAvailable { get; init; }
     public Guid? IdentifyId { get; init; }
     public long IdentifyUntilMs { get; init; }
     public Guid? TestId { get; init; }
     public long TestUntilMs { get; init; }
+
+    public bool IsTesting(long nowMs) => TestId is not null && nowMs <= TestUntilMs;
+
+    public bool SameActionContext(RouterSnapshot other) =>
+        Revision == other.Revision && ReferenceEquals(Config, other.Config) && Active == other.Active &&
+        Window == other.Window && App == other.App && EmergencyAvailable == other.EmergencyAvailable &&
+        TestId == other.TestId && IdentifyId == other.IdentifyId;
+
+    public bool CanRun(RouterSnapshot current, nint foregroundWindow, long nowMs) =>
+        current.Active && Window != 0 && Window == foregroundWindow && SameActionContext(current) &&
+        !current.IsTesting(nowMs);
+
+    public bool WantsExtraKey(ushort vk, long nowMs) =>
+        ClickButtons.IsExtraKey(vk) &&
+        ((IdentifyId is not null && nowMs <= IdentifyUntilMs) ||
+         ((Active || IsTesting(nowMs)) && Config.Resolve(new Trigger(ClickButton.Key, vk), App, EmergencyAvailable) is not null));
 }
 
 /// <summary>What to do with one input event.</summary>
@@ -30,7 +49,7 @@ public sealed class ButtonRouter
     private PressGuard _guard;
     private int _guardMs;
     private Guid _lastIdentified;
-    private Guid _lastTest;
+    private RouterSnapshot? _context;
 
     public ButtonRouter(int guardMs = 150)
     {
@@ -47,13 +66,14 @@ public sealed class ButtonRouter
 
     public Decision OnInput(Trigger t, bool down, long nowMs, RouterSnapshot s)
     {
+        Observe(s);
         if (s.Config.Settings.DuplicateGuardMs != _guardMs)
         {
             _guardMs = s.Config.Settings.DuplicateGuardMs;
             _guard = new PressGuard(_guardMs);
         }
 
-        if (!down) return OnRelease(t, nowMs, s);
+        if (!down) return OnRelease(t, nowMs);
 
         // 2.1: "Find a button" — the next press is reported and swallowed, nothing runs.
         if (s.IdentifyId is { } id && id != _lastIdentified && nowMs <= s.IdentifyUntilMs &&
@@ -67,14 +87,13 @@ public sealed class ButtonRouter
             });
         }
 
-        var testing = s.TestId is not null && nowMs <= s.TestUntilMs;
+        var testing = s.IsTesting(nowMs);
         if (!s.Active && !testing) return Decision.PassThrough;
-        var r = s.Config.Resolve(t, s.App);
+        var r = s.Config.Resolve(t, s.App, s.EmergencyAvailable);
 
         // 2.1: test mode shows what would happen and never runs anything.
         if (testing)
         {
-            _lastTest = s.TestId!.Value;
             var result = TestResult(t, r, s);
             if (r is { Block: true }) { _swallowedDown.Add(t); return new Decision(true, null, result); }
             return new Decision(false, null, result);
@@ -98,7 +117,7 @@ public sealed class ButtonRouter
         return new Decision(r.Block, action, null);
     }
 
-    private Decision OnRelease(Trigger t, long nowMs, RouterSnapshot s)
+    private Decision OnRelease(Trigger t, long nowMs)
     {
         if (_pending.Remove(t, out var tracker))
         {
@@ -110,13 +129,21 @@ public sealed class ButtonRouter
     }
 
     /// <summary>Call every ~15 ms while <see cref="HasPending"/>. Returns hold actions that are due.</summary>
-    public ButtonAction? Tick(long nowMs)
+    public ButtonAction? Tick(long nowMs, RouterSnapshot snapshot)
     {
+        Observe(snapshot);
         foreach (var (t, tracker) in _pending)
         {
             if (tracker.Tick(nowMs) is { } a && _guard.Allow(t, nowMs)) return a; // at most one per tick
         }
         return null;
+    }
+
+    private void Observe(RouterSnapshot snapshot)
+    {
+        if (ReferenceEquals(_context, snapshot)) return;
+        if (_context is not null && !_context.SameActionContext(snapshot)) Cancel();
+        _context = snapshot;
     }
 
     /// <summary>Pause, app/profile switch, emergency: drop pending presses without firing. Their
@@ -138,17 +165,19 @@ public sealed class ButtonRouter
     {
         var name = t.IsKey ? $"Extra button ({KeyNames.Name(t.Vk)})" : ClickButtons.Name(t.Button);
         var where = s.App is null ? "" : $" in {s.App}";
+        static string? Describe(ButtonAction? action) =>
+            action?.Kind == ActionKind.TypeText ? "Type a text snippet" : action?.Display;
         string summary;
         if (r is null) summary = $"{name}{where}: not mapped — Windows handles it normally.";
-        else if (r.Long is not null) summary = $"{name}{where}: tap → {r.Short?.Display ?? "nothing"} · hold {r.ThresholdMs} ms → {r.Long.Display}";
-        else if (r.Short is not null) summary = $"{name}{where}: would run {r.Short.Display}" + (r.Block && !t.IsKey ? " (normal action blocked)" : "");
+        else if (r.Long is not null) summary = $"{name}{where}: tap → {Describe(r.Short) ?? "nothing"} · hold {r.ThresholdMs} ms → {Describe(r.Long)}";
+        else if (r.Short is not null) summary = $"{name}{where}: would run {Describe(r.Short)}" + (r.Block && !t.IsKey ? " (normal action blocked)" : "");
         else summary = $"{name}{where}: disabled — the normal action is blocked.";
         if (r?.Short?.Kind == ActionKind.TypeText || r?.Long?.Kind == ActionKind.TypeText)
-            summary += " Text is never typed into password fields or sign-in prompts.";
+            summary += " Text is skipped if the focused field is a password field or cannot be verified.";
         return new EngineResult
         {
             RequestId = s.TestId ?? Guid.Empty, Kind = "test", Button = t.Button, Vk = t.Vk, App = s.App,
-            MappingLabel = r?.Label, ShortDisplay = r?.Short?.Display, LongDisplay = r?.Long?.Display,
+            MappingLabel = r?.Label, ShortDisplay = Describe(r?.Short), LongDisplay = Describe(r?.Long),
             WouldBlock = r?.Block ?? false, Summary = summary
         };
     }

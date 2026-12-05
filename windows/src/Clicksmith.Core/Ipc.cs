@@ -32,7 +32,7 @@ public sealed class EngineStatus
     public List<string> ExtraKeysUnavailable { get; set; } = new();
 }
 
-public enum RequestKind { Identify, StartTest, StopTest, Resume, Reload, Quit }
+public enum RequestKind { Identify, StartTest, StopTest, Resume, Reload, Quit, StopIdentify }
 
 public sealed class EngineRequest
 {

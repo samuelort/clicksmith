@@ -57,14 +57,14 @@ internal sealed class OnboardingPage
             : Ui.Row(Ui.S, Ui.Glyph("\uE7BA", 14, Theme.Amber), Ui.T("The engine isn't running yet.", 13.5, FontWeights.Medium), Ui.Btn("Start engine", _s.StartEngine, BtnKind.Secondary, key: "ob:engine"));
         var card = Ui.Surface(Ui.Col(Ui.M,
             Ui.T("A small engine in the background", 17, FontWeights.SemiBold),
-            Ui.Caption("Clicksmith Engine reads your mouse buttons and runs your actions. It uses almost no CPU, needs no administrator rights and keeps working when this window is closed. It never records what you type."),
+            Ui.Caption("Clicksmith Engine reads your mouse buttons and runs your actions. It needs no administrator rights and keeps working when this window is closed."),
             status,
-            Ui.Toggle(EngineControl.RunsAtLogin("Clicksmith Engine"), on =>
+            ManagedPolicy.Current.IsManaged ? Ui.Caption("Startup is managed by your organisation.") : Ui.Toggle(EngineControl.RunsAtLogin("Clicksmith Engine"), on =>
             {
                 _s.EngineMessage = EngineControl.SetRunAtLogin("Clicksmith Engine", EngineControl.EnginePath, on);
                 _s.Update(c => c.Settings.LaunchEngineAtLogin = on);
             }, "Start the engine when I sign in", key: "ob:login"),
-            Ui.Toggle(EngineControl.RunsAtLogin("Clicksmith"), on =>
+            ManagedPolicy.Current.IsManaged ? null : Ui.Toggle(EngineControl.RunsAtLogin("Clicksmith"), on =>
             {
                 _s.EngineMessage = EngineControl.SetRunAtLogin("Clicksmith", EngineControl.AppPath, on, "--tray");
                 _s.Update(c => c.Settings.LaunchAppAtLogin = on);

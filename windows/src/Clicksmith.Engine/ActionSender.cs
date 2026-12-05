@@ -3,8 +3,11 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Automation;
 using Clicksmith.Core;
 
 namespace Clicksmith.Engine;
@@ -15,8 +18,11 @@ internal sealed class ActionSender : IDisposable
     private static readonly HashSet<string> CredentialProcesses = new(StringComparer.OrdinalIgnoreCase)
         { "consent.exe", "logonui.exe", "credentialuibroker.exe", "lockapp.exe" };
 
-    private readonly BlockingCollection<(ButtonAction Action, string? App)> _queue = new(64);
+    private readonly BlockingCollection<(ButtonAction Action, RouterSnapshot Context)> _queue = new(64);
     private readonly Thread _thread;
+    private Task<FocusCheck>? _focusCheck;
+    private int _dropped;
+    public Func<RouterSnapshot>? CurrentSnapshot { get; set; }
     private readonly string[] _allowedRoots = AppLocationPolicy.DefaultRoots();
 
     /// <summary>Called (on the action thread) when an action is deliberately not run.</summary>
@@ -34,20 +40,35 @@ internal sealed class ActionSender : IDisposable
         _thread.Start();
     }
 
-    /// <summary>Non-blocking. Drops the action if the queue is full rather than stalling input.</summary>
-    public void Enqueue(ButtonAction action, string? foregroundApp) => _queue.TryAdd((action, foregroundApp));
+    /// <summary>Non-blocking. The worker reports overflow without holding up the mouse hook.</summary>
+    public void Enqueue(ButtonAction action, RouterSnapshot context)
+    {
+        if (!_queue.TryAdd((action, context))) Interlocked.Exchange(ref _dropped, 1);
+    }
 
     private void Run()
     {
-        foreach (var (action, app) in _queue.GetConsumingEnumerable())
+        foreach (var (action, context) in _queue.GetConsumingEnumerable())
         {
-            try { Perform(action, app); }
-            catch (Exception e) { Log.Write("Action failed: " + e.GetType().Name); }
+            if (Interlocked.Exchange(ref _dropped, 0) != 0)
+                Skip("Some button actions were skipped because the engine was busy.", "Action queue was full");
+            try { Perform(action, context); }
+            catch (Exception e) { Skip("A button action couldn't run. See Diagnostics.", "Action failed: " + e.GetType().Name); }
         }
     }
 
-    private void Perform(ButtonAction a, string? app)
+    private bool CanRun(RouterSnapshot context)
     {
+        var current = CurrentSnapshot?.Invoke();
+        if (current is not null && context.CanRun(current, Native.GetForegroundWindow(), Environment.TickCount64))
+            return true;
+        Skip("A button action was skipped because the active window or mapping changed.", "Action context changed");
+        return false;
+    }
+
+    private void Perform(ButtonAction a, RouterSnapshot context)
+    {
+        if (!CanRun(context)) return;
         switch (a.Kind)
         {
             case ActionKind.Shortcut when a.Shortcut is { } s:
@@ -59,74 +80,64 @@ internal sealed class ActionSender : IDisposable
             case ActionKind.OpenApp when a.AppPath is { } path:
                 if (!AppLocationPolicy.IsAllowed(path, _allowedRoots) || !File.Exists(path))
                 {
-                    Skip("App wasn't opened: only programs installed in Program Files or AppData\\Programs can be opened.",
+                    Skip("App wasn't opened: only programs installed in approved locations can be opened.",
                         "Open app refused: not an installed program in a trusted folder");
                     return;
                 }
-                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
+                if (CanRun(context)) Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
                 break;
             case ActionKind.TypeText when a.Text is { } text:
-                if (app is not null && CredentialProcesses.Contains(app))
+                if (context.App is null || CredentialProcesses.Contains(context.App))
                 {
-                    Skip("Text wasn't typed: a Windows sign-in prompt was in front.", "Type text skipped: a sign-in prompt is in front");
+                    Skip("Text wasn't typed: the active app couldn't be verified as safe.", "Type text skipped: foreground app");
                     return;
                 }
-                switch (CheckFocus())
+                Native.GetWindowThreadProcessId(context.Window, out var pid);
+                switch (CheckFocus(pid))
                 {
                     case FocusCheck.Password:
                         Skip("Text wasn't typed: a password field had focus.", "Type text skipped: password field");
                         return;
                     case FocusCheck.Unknown:
-                        Skip("Text wasn't typed: the app was too busy to say whether the field is a password field. Try again.",
-                            "Type text skipped: focus check timed out");
+                        Skip("Text wasn't typed: the focused field couldn't be verified.", "Type text skipped: unknown focus");
                         return;
                 }
-                TypeText(text);
+                if (CanRun(context)) TypeText(text);
                 break;
         }
     }
 
-    /// <summary>Asks UI Automation whether the focused field is a password field. Apps that don't
-    /// answer within 400 ms are treated as "unknown", and the text is not typed — safety first.</summary>
     private enum FocusCheck { Safe, Password, Unknown }
 
-    /// <summary>Asks UI Automation whether the focused field is a password field (750 ms limit).</summary>
-    private static FocusCheck CheckFocus()
+    private FocusCheck CheckFocus(uint pid)
     {
-        try
+        // UI Automation providers can block beyond our timeout. Keep at most one call in flight.
+        if (pid == 0 || _focusCheck is { IsCompleted: false }) return FocusCheck.Unknown;
+        _focusCheck = Task.Run(() =>
         {
-            var check = System.Threading.Tasks.Task.Run(() =>
+            try
             {
-                var el = System.Windows.Automation.AutomationElement.FocusedElement;
-                return el is not null && el.Current.IsPassword;
-            });
-            if (!check.Wait(750)) return FocusCheck.Unknown;
-            return check.Result ? FocusCheck.Password : FocusCheck.Safe;
-        }
-        catch
-        {
-            return FocusCheck.Safe; // no focused element (e.g. desktop): nothing sensitive to protect
-        }
+                var before = AutomationElement.FocusedElement;
+                if (before is null || before.Current.ProcessId != pid) return FocusCheck.Unknown;
+                if (before.GetCurrentPropertyValue(AutomationElement.IsPasswordProperty, ignoreDefaultValue: true) is not bool password)
+                    return FocusCheck.Unknown;
+                if (password) return FocusCheck.Password;
+                var after = AutomationElement.FocusedElement;
+                if (after is null || after.Current.ProcessId != pid ||
+                    !before.GetRuntimeId().SequenceEqual(after.GetRuntimeId())) return FocusCheck.Unknown;
+                return after.GetCurrentPropertyValue(AutomationElement.IsPasswordProperty, ignoreDefaultValue: true) switch
+                {
+                    true => FocusCheck.Password,
+                    false => FocusCheck.Safe,
+                    _ => FocusCheck.Unknown
+                };
+            }
+            catch { return FocusCheck.Unknown; }
+        });
+        return _focusCheck.Wait(750) ? _focusCheck.Result : FocusCheck.Unknown;
     }
 
-    private static bool FocusIsPasswordOrUnknown()
-    {
-        try
-        {
-            var check = System.Threading.Tasks.Task.Run(() =>
-            {
-                var el = System.Windows.Automation.AutomationElement.FocusedElement;
-                return el is not null && el.Current.IsPassword;
-            });
-            return !check.Wait(400) || check.Result;
-        }
-        catch
-        {
-            return false; // no focused element (e.g. desktop): nothing sensitive to protect
-        }
-    }
-
-    private static void SendShortcut(KeyShortcut s)
+    private void SendShortcut(KeyShortcut s)
     {
         var mods = new List<ushort>();
         if (s.Ctrl) mods.Add(0x11);
@@ -141,7 +152,7 @@ internal sealed class ActionSender : IDisposable
         SendKeys(inputs);
     }
 
-    private static void TypeText(string text)
+    private void TypeText(string text)
     {
         var inputs = new List<Native.INPUT>();
         foreach (var c in text)
@@ -179,12 +190,12 @@ internal sealed class ActionSender : IDisposable
         }
     };
 
-    private static void SendKeys(List<Native.INPUT> inputs)
+    private void SendKeys(List<Native.INPUT> inputs)
     {
         if (inputs.Count == 0) return;
         var arr = inputs.ToArray();
         var sent = Native.SendInput((uint)arr.Length, arr, Marshal.SizeOf<Native.INPUT>());
-        if (sent != arr.Length) Log.Write("SendInput was blocked (the app in front may run as administrator)");
+        if (sent != arr.Length) Skip("Windows rejected some or all of the input. The app may be running as administrator.", "SendInput did not accept all events");
     }
 
     public void Dispose()

@@ -22,17 +22,17 @@ Start-Log "$Title $version"
 Show-Banner "$Title $version for Windows $($script:Dot) log: $($script:LogFile)"
 
 # .NET SDK (asked up front, before the step loader starts).
-if ((Get-DotnetMajor) -lt 8) {
-    Write-Line "  $($script:Sand)Clicksmith needs the free .NET SDK (version 8 or newer) to build.$($script:R)"
+if ((Get-DotnetMajor) -lt 10) {
+    Write-Line "  $($script:Sand)Clicksmith needs the free .NET SDK (version 10 or newer) to build.$($script:R)"
     if (Get-Command winget -ErrorAction SilentlyContinue) {
-        $answer = Read-Host '  Install the .NET 8 SDK with winget now? [Y/n]'
+        $answer = Read-Host '  Install the .NET 10 SDK with winget now? [Y/n]'
         if ($answer -eq '' -or $answer -match '^[Yy]') {
-            & winget install --id Microsoft.DotNet.SDK.8 -e --accept-source-agreements --accept-package-agreements
+            & winget install --id Microsoft.DotNet.SDK.10 -e --accept-source-agreements --accept-package-agreements
             Update-PathFromRegistry
         }
     }
-    if ((Get-DotnetMajor) -lt 8) {
-        Write-Line "  Install it from https://dotnet.microsoft.com/download/dotnet/8.0 and run install.cmd again."
+    if ((Get-DotnetMajor) -lt 10) {
+        Write-Line "  Install it from https://dotnet.microsoft.com/download/dotnet/10.0 and run install.cmd again."
         exit 1
     }
     Write-Line
@@ -52,7 +52,7 @@ Invoke-ProcessStep 'Checking the toolbox' 'dotnet' '--version'
 Write-Note (".NET SDK " + ([string]$script:LastOutput).Trim() + " $($script:Dot) $rid")
 Invoke-Step 'Clearing the workbench' { if (Test-Path $script:BuildOut) { Remove-Item $script:BuildOut -Recurse -Force }; 'ok' }
 Invoke-ProcessStep 'Forging the self-tests' 'dotnet' "build `"$sln\Clicksmith.SelfTest\Clicksmith.SelfTest.csproj`" -c Release -nologo"
-Invoke-ProcessStep 'Stress-testing the metal' 'dotnet' "`"$sln\Clicksmith.SelfTest\bin\Release\net8.0\Clicksmith.SelfTest.dll`""
+Invoke-ProcessStep 'Stress-testing the metal' 'dotnet' "`"$sln\Clicksmith.SelfTest\bin\Release\net10.0\Clicksmith.SelfTest.dll`""
 Write-Note ([string](([string]$script:LastOutput -split "`n" | Where-Object { $_ -match 'Self-test' } | Select-Object -Last 1))).Trim()
 Invoke-ProcessStep 'Forging the input engine' 'dotnet' "publish `"$sln\Clicksmith.Engine\Clicksmith.Engine.csproj`" $publish"
 Invoke-ProcessStep 'Forging the settings app' 'dotnet' "publish `"$sln\Clicksmith.App\Clicksmith.App.csproj`" $publish"

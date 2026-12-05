@@ -16,7 +16,7 @@ Thank you for testing! This takes about 15 minutes.
 irm https://raw.githubusercontent.com/samuelort/clicksmith/main/windows/get.ps1 | iex
 ```
 
-It downloads the newest beta, checks it hasn't been changed, and installs it. If .NET 8 Desktop Runtime is missing, it asks to install it (about 55 MB, once).
+It downloads the newest beta, checks it hasn't been changed, and installs it. If .NET 10 Desktop Runtime is missing, it asks to install it.
 
 **Option B — Setup.exe.** Download `Clicksmith-Setup-…exe` from the project's **Releases** page and run it.
 

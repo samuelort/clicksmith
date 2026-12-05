@@ -57,3 +57,17 @@ Run `verify.cmd 20` first, then mark each ✅ / ❌. Note Windows version and mo
 | 46 | Type text into a browser password field | Nothing typed; log says password field |
 | 47 | Open app → PowerShell | Refused, logged |
 | 48 | Disk under heavy load, click a mapped button repeatedly | Still instant; hook stays active |
+
+## 2.5 Beta 2
+
+| # | Scenario | Expected |
+|---|---|---|
+| 49 | Teams-only Back rule, then Back in Chrome | Teams runs the rule. Chrome handles normal Back |
+| 50 | Hold a mapped button, pause, then release | No tap or hold action runs |
+| 51 | Windows refuses the emergency hotkey and primary mappings are configured | Left and right keep their normal behaviour and Overview explains why |
+| 52 | Cancel Find a button, then press a side button | The engine stops listening for identification |
+| 53 | Pause or leave an app that uses a scoped F13 mapping | Clicksmith releases the global hotkey |
+| 54 | Switch window during a text action, or put focus in an unknown field | The snippet is skipped and no snippet text appears in test diagnostics |
+| 55 | Intune package on Windows 11 under System, then open as a standard user | Setup runs silently, the packaged runtime works and the engine runs only in the user session |
+| 56 | Managed policy forbids text, app launch or primary changes, then import a profile using those actions | The restricted actions are inactive and original clicks pass through |
+| 57 | Managed reinstall and removal | Detection shows the installed version, removal clears machine registration and keeps user configuration |

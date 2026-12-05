@@ -92,7 +92,12 @@ internal sealed class AppState
         var changed = running != EngineRunning || Signature(s) != Signature(Status);
         Status = s;
         EngineRunning = running;
-        if (IdentifyStarted is { } i && DateTimeOffset.UtcNow - i > TimeSpan.FromSeconds(20)) { IdentifyStarted = null; changed = true; }
+        if (IdentifyStarted is { } i && DateTimeOffset.UtcNow - i > TimeSpan.FromSeconds(20))
+        {
+            IdentifyStarted = null;
+            _pendingRequest = null;
+            changed = true;
+        }
         if (TestStarted is { } t && DateTimeOffset.UtcNow - t > TimeSpan.FromSeconds(60)) { TestStarted = null; changed = true; }
         if (notify && changed) Notify();
     }
@@ -116,6 +121,8 @@ internal sealed class AppState
         Mice = now;
         Notify();
     }
+
+    public bool CanChangePrimaryButtons => Config.Settings.AllowPrimarySuppression && ManagedPolicy.Current.PermitsPrimaryButtons;
 
     public bool HasSteelSeries => Mice.Any(m => m.IsSteelSeries);
 
@@ -286,7 +293,13 @@ internal sealed class AppState
         Notify();
     }
 
-    public void CancelIdentify() { IdentifyStarted = null; Notify(); }
+    public void CancelIdentify()
+    {
+        if (IdentifyStarted is null) return;
+        IdentifyStarted = null;
+        _pendingRequest = null;
+        Send(RequestKind.StopIdentify);
+    }
 
     /// <summary>The trigger found by the last "Find a button", if any.</summary>
     public Trigger? Identified => LastResult is { Kind: "identified", Button: { } b } r ? new Trigger(b, b == ClickButton.Key ? r.Vk : (ushort)0) : null;

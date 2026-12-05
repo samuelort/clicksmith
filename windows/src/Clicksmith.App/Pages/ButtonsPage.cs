@@ -33,7 +33,7 @@ internal sealed class ButtonsPage
     private UIElement LegendRow(ClickButton b)
     {
         var m = _w.MappingFor(b);
-        var locked = ClickButtons.IsPrimary(b) && !_s.Config.Settings.AllowPrimarySuppression;
+        var locked = ClickButtons.IsPrimary(b) && !_s.CanChangePrimaryButtons;
         UIElement value = m is not null ? Ui.ActionsSummary(m) : Ui.T(locked ? "Normal click · change in Settings" : "—", 12.5, brush: Theme.Sub);
         var dot = new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = m is not null && m.Enabled ? Theme.Copper : Theme.Soft(Theme.Stone, 0.25) };
         var row = Ui.Fill(10, 2, dot, new Border { Width = 110, Child = Ui.T(ClickButtons.Name(b), 13.5) }, value);
@@ -45,7 +45,7 @@ internal sealed class ButtonsPage
 
     private void Open(ClickButton b)
     {
-        if (ClickButtons.IsPrimary(b) && !_s.Config.Settings.AllowPrimarySuppression && _w.MappingFor(b) is null)
+        if (ClickButtons.IsPrimary(b) && !_s.CanChangePrimaryButtons && _w.MappingFor(b) is null)
         {
             _w.OpenSettings(0);
             return;

@@ -162,7 +162,8 @@ internal static class Dialogs
 
         void ChooseFromList()
         {
-            var triggers = ClickButtons.All.Where(b => !ClickButtons.IsPrimary(b) || s.Config.Settings.AllowPrimarySuppression).Select(b => new Trigger(b)).ToList();
+            s.CancelIdentify();
+            var triggers = ClickButtons.All.Where(b => !ClickButtons.IsPrimary(b) || s.CanChangePrimaryButtons).Select(b => new Trigger(b)).ToList();
             var used = s.ActiveProfile.Mappings.Where(m => m.Button == ClickButton.Key).Select(m => m.TriggerVk).ToHashSet();
             for (var vk = ClickButtons.FirstExtraKey; vk <= ClickButtons.LastExtraKey; vk++)
                 if (!used.Contains(vk)) { triggers.Add(new Trigger(ClickButton.Key, vk)); break; }
@@ -194,7 +195,7 @@ internal static class Dialogs
         w.Closed += (_, _) =>
         {
             s.Changed -= OnChanged;
-            if (result is null && listening) s.CancelIdentify();
+            if (listening) s.CancelIdentify();
         };
         w.ShowDialog();
         return result;

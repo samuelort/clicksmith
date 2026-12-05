@@ -14,6 +14,7 @@ namespace Clicksmith.Engine;
 /// <see cref="InputThread"/> — so nothing here can slow the hook down.</summary>
 internal sealed class EngineHost : Form
 {
+    private const string HookError = "Windows refused the mouse hook. Restart the engine.";
     private const int EmergencyHotKeyId = 0x434C;
 
     private readonly ActionSender _sender = new();
@@ -22,6 +23,7 @@ internal sealed class EngineHost : Form
     private readonly System.Windows.Forms.Timer _statusDebounce = new() { Interval = 250 };
     private readonly System.Windows.Forms.Timer _heartbeat = new() { Interval = 10_000 };
     private readonly System.Windows.Forms.Timer _recoveryTimer = new();
+    private readonly System.Windows.Forms.Timer _testTimeout = new() { Interval = 60_000 };
     private readonly System.Windows.Forms.Timer _identifyTimeout = new() { Interval = 20_000 };
     private readonly EngineStatus _status = new();
     private readonly Native.WinEventProc _foregroundProc;
@@ -32,6 +34,9 @@ internal sealed class EngineHost : Form
     private FileSystemWatcher? _watcher;
     private IntPtr _foregroundHook;
     private string? _foregroundApp;
+    private nint _foregroundWindow;
+    private long _actionRevision;
+    private bool _suspended;
     private bool _emergencyPaused;
     private bool _hotKeyRegistered;
     private Guid? _identifyId;
@@ -40,13 +45,14 @@ internal sealed class EngineHost : Form
     private long _testUntil;
     private Guid _lastRequest;
     private int _loadGeneration;
+    private int _requestReadGeneration;
 
     public EngineHost()
     {
         ShowInTaskbar = false;
         FormBorderStyle = FormBorderStyle.None;
         Text = "Clicksmith Engine";
-        _compiled = new CompiledConfig(_config);
+        _compiled = new CompiledConfig(_config, ManagedPolicy.Current);
         _foregroundProc = OnForeground;
         _input = new InputThread(_sender)
         {
@@ -54,6 +60,7 @@ internal sealed class EngineHost : Form
             HookChanged = ok => PostToControl(() => OnHookChanged(ok)),
             ExtraKeysChanged = (ok, bad) => PostToControl(() => { _status.ExtraKeys = ok; _status.ExtraKeysUnavailable = bad; ScheduleStatus(); })
         };
+        _sender.CurrentSnapshot = () => _input.Snapshot;
         _sender.Skipped = message => PostToControl(() =>
         {
             _status.LastSkipped = message;
@@ -64,7 +71,8 @@ internal sealed class EngineHost : Form
         _statusDebounce.Tick += (_, _) => { _statusDebounce.Stop(); WriteStatus(); };
         _heartbeat.Tick += (_, _) => WriteStatus();
         _recoveryTimer.Tick += (_, _) => { _recoveryTimer.Stop(); Recover("wake"); };
-        _identifyTimeout.Tick += (_, _) => { _identifyTimeout.Stop(); _identifyId = null; Publish(); };
+        _identifyTimeout.Tick += (_, _) => StopIdentify();
+        _testTimeout.Tick += (_, _) => StopTest();
     }
 
     protected override void SetVisibleCore(bool value)
@@ -112,13 +120,16 @@ internal sealed class EngineHost : Form
 
     // ---------- Snapshot for the input thread ----------
 
-    private bool Active => !_config.Settings.Paused && !_emergencyPaused && _config.Settings.EngineEnabled;
+    private bool Active => !_suspended && !_config.Settings.Paused && !_emergencyPaused && _config.Settings.EngineEnabled;
 
     private RouterSnapshot BuildSnapshot() => new()
     {
         Config = _compiled,
         Active = Active,
         App = _foregroundApp,
+        Window = _foregroundWindow,
+        Revision = _actionRevision,
+        EmergencyAvailable = _hotKeyRegistered,
         IdentifyId = _identifyId,
         IdentifyUntilMs = _identifyUntil,
         TestId = _testId,
@@ -133,7 +144,7 @@ internal sealed class EngineHost : Form
     {
         try { _config = ConfigStore.Load(); _status.LastError = null; }
         catch (Exception e) { _status.LastError = "Configuration not applied: " + e.Message; Log.Write(_status.LastError); }
-        _compiled = new CompiledConfig(_config);
+        _compiled = new CompiledConfig(_config, ManagedPolicy.Current);
         UpdateHotKey();
     }
 
@@ -142,7 +153,7 @@ internal sealed class EngineHost : Form
         var generation = ++_loadGeneration;
         Task.Run(() =>
         {
-            try { var c = ConfigStore.Load(); return (Config: c, Compiled: new CompiledConfig(c), Error: (string?)null); }
+            try { var c = ConfigStore.Load(); return (Config: c, Compiled: new CompiledConfig(c, ManagedPolicy.Current), Error: (string?)null); }
             catch (Exception e) { return (Config: (ClicksmithConfig?)null, Compiled: (CompiledConfig?)null, Error: e.Message); }
         }).ContinueWith(t => PostToControl(() =>
         {
@@ -160,7 +171,6 @@ internal sealed class EngineHost : Form
                 _compiled = compiled;
                 _status.LastError = null;
                 UpdateHotKey();
-                _input.Cancel();
             }
             Publish();
             ScheduleStatus();
@@ -192,11 +202,11 @@ internal sealed class EngineHost : Form
     private void UpdateForeground(IntPtr hwnd)
     {
         var app = ExeName(hwnd);
-        if (app == _foregroundApp) return;
-        var previous = _foregroundApp;
+        if (app == _foregroundApp && hwnd == _foregroundWindow) return;
         _foregroundApp = app;
+        _foregroundWindow = hwnd;
+        _actionRevision++;
         if (app is not null && app != "clicksmith.exe" && app != "clicksmith.engine.exe") _status.LastExternalApp = app;
-        if (_compiled.ProfileDiffers(previous, app)) _input.Cancel();
         Publish();
         ScheduleStatus();
     }
@@ -227,8 +237,12 @@ internal sealed class EngineHost : Form
         else if (string.Equals(name, "engine-request.json", StringComparison.OrdinalIgnoreCase))
         {
             // Read off the control thread; handle on it.
+            var generation = ++_requestReadGeneration;
             Task.Run(() => IpcFiles.Read<EngineRequest>(ClicksmithPaths.Request))
-                .ContinueWith(t => PostToControl(() => HandleRequest(t.Result)), TaskScheduler.Default);
+                .ContinueWith(t => PostToControl(() =>
+                {
+                    if (generation == _requestReadGeneration) HandleRequest(t.Result);
+                }), TaskScheduler.Default);
         }
     }
 
@@ -245,15 +259,20 @@ internal sealed class EngineHost : Form
                 _identifyTimeout.Stop();
                 _identifyTimeout.Start();
                 break;
+            case RequestKind.StopIdentify:
+                StopIdentify();
+                return;
             case RequestKind.StartTest:
-                _input.Cancel();
+                _testTimeout.Stop();
+                _testTimeout.Start();
                 _testId = req.Id;
                 _testUntil = now + 60_000;
                 break;
             case RequestKind.StopTest:
-                _testId = null;
-                break;
+                StopTest();
+                return;
             case RequestKind.Resume:
+                _actionRevision++;
                 _emergencyPaused = false;
                 Log.Write("Resumed after emergency pause");
                 break;
@@ -274,20 +293,37 @@ internal sealed class EngineHost : Form
         if (r.Kind == "identified")
         {
             if (r.RequestId != _identifyId) return; // a second press before the snapshot updated
-            _identifyId = null;
-            _identifyTimeout.Stop();
-            Publish();
+            StopIdentify();
         }
         BackgroundIo.Write(ClicksmithPaths.Result, JsonSerializer.SerializeToUtf8Bytes(r, Json.Options));
+    }
+
+    private void StopIdentify()
+    {
+        _identifyId = null;
+        _identifyTimeout.Stop();
+        Publish();
+    }
+
+    private void StopTest()
+    {
+        _testId = null;
+        _testTimeout.Stop();
+        Publish();
+        ScheduleStatus();
     }
 
     private void OnHookChanged(bool ok)
     {
         _status.HookActive = ok;
-        if (ok) _status.HookInstalledAt = DateTimeOffset.UtcNow;
+        if (ok)
+        {
+            _status.HookInstalledAt = DateTimeOffset.UtcNow;
+            if (_status.LastError == HookError) _status.LastError = null;
+        }
         else
         {
-            _status.LastError = "Windows refused the mouse hook. Restart the engine.";
+            _status.LastError = HookError;
             Log.Write(_status.LastError);
         }
         ScheduleStatus();
@@ -301,7 +337,11 @@ internal sealed class EngineHost : Form
         {
             case Native.WM_HOTKEY when m.WParam.ToInt32() == EmergencyHotKeyId:
                 _emergencyPaused = true;
-                _input.Cancel();
+                _actionRevision++;
+                _identifyId = null;
+                _identifyTimeout.Stop();
+                _testId = null;
+                _testTimeout.Stop();
                 Publish();
                 Log.Write("Emergency pause (Ctrl+Alt+Shift+F12)");
                 ScheduleStatus();
@@ -310,7 +350,9 @@ internal sealed class EngineHost : Form
                 var evt = m.WParam.ToInt32();
                 if (evt == Native.PBT_APMSUSPEND)
                 {
-                    _input.Cancel();
+                    _suspended = true;
+                    _actionRevision++;
+                    Publish();
                     _status.LastSleep = DateTimeOffset.UtcNow;
                     WriteStatus();
                 }
@@ -333,12 +375,15 @@ internal sealed class EngineHost : Form
     /// fresh look at the app in front make buttons work again without a restart.</summary>
     private void Recover(string reason)
     {
-        _input.Reinstall();
+        _suspended = false;
+        _actionRevision++;
         if (_hotKeyRegistered) { Native.UnregisterHotKey(Handle, EmergencyHotKeyId); _hotKeyRegistered = false; }
         UpdateHotKey();
         _exeCache.Clear();
-        _foregroundApp = null;
+        _foregroundWindow = 0;
         UpdateForeground(Native.GetForegroundWindow());
+        Publish();
+        _input.Reinstall();
         _status.LastRecovery = DateTimeOffset.UtcNow;
         Log.Write($"Refreshed after {reason}");
         WriteStatus();

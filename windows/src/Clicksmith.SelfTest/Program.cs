@@ -225,13 +225,13 @@ Check("router: tap fires tap action on release", () =>
 {
     var r = new ButtonRouter(); var s0 = Snap(holdCfg);
     var d = r.OnInput(fwdT, true, 1000, s0);
-    return d.Swallow && d.Action is null && r.Tick(1200) is null && r.OnInput(fwdT, false, 1200, s0).Action == screenshot;
+    return d.Swallow && d.Action is null && r.Tick(1200, s0) is null && r.OnInput(fwdT, false, 1200, s0).Action == screenshot;
 });
 Check("router: hold fires hold action once, never tap", () =>
 {
     var r = new ButtonRouter(); var s0 = Snap(holdCfg);
     r.OnInput(fwdT, true, 1000, s0);
-    var a1 = r.Tick(1510); var a2 = r.Tick(1600);
+    var a1 = r.Tick(1510, s0); var a2 = r.Tick(1600, s0);
     var up = r.OnInput(fwdT, false, 1700, s0);
     return a1 == mute && a2 is null && up.Swallow && up.Action is null && !r.HasPending;
 });
@@ -240,7 +240,7 @@ Check("router: cancel during hold fires nothing, release still swallowed", () =>
     var r = new ButtonRouter(); var s0 = Snap(holdCfg);
     r.OnInput(fwdT, true, 0, s0); r.Cancel();
     var up = r.OnInput(fwdT, false, 900, s0);
-    return up.Swallow && up.Action is null && r.Tick(1000) is null;
+    return up.Swallow && up.Action is null && r.Tick(1000, s0) is null;
 });
 Check("router: reset forgets held buttons", () =>
 {
@@ -265,6 +265,30 @@ var txtCfg = ClicksmithConfig.CreateDefault();
 txtCfg.ActiveProfile.Mappings.Add(new ButtonMapping { Label = "Signature", Button = ClickButton.Middle, DefaultAction = new ButtonAction { Kind = ActionKind.TypeText, Text = "Hej" } });
 Check("router: test mode explains text safety", () =>
     new ButtonRouter().OnInput(new Trigger(ClickButton.Middle), true, 0, Snap(txtCfg, test: Guid.NewGuid())).Result!.Summary.Contains("password"));
+Check("router: test result does not persist the configured text snippet", () =>
+{
+    var result = new ButtonRouter().OnInput(new Trigger(ClickButton.Middle), true, 0, Snap(txtCfg, test: Guid.NewGuid())).Result!;
+    return !result.Summary.Contains("Hej") && result.ShortDisplay == "Type a text snippet";
+});
+Check("managed policy: restricted app and text actions pass through for imported profiles", () =>
+{
+    var config = txtCfg.Clone();
+    var open = new ButtonAction { Kind = ActionKind.OpenApp, AppPath = @"C:\Program Files\Example\Example.exe" };
+    config.ActiveProfile.Mappings.Add(new ButtonMapping { Label = "Back", Button = ClickButton.Back, DefaultAction = open });
+    var locked = new CompiledConfig(config, new ManagedPolicy(IsManaged: true));
+    var allowed = new CompiledConfig(config, new ManagedPolicy(IsManaged: true, AllowText: true, AllowOpenApp: true));
+    return locked.Resolve(ClickButton.Middle, null) is null && locked.Resolve(ClickButton.Back, null) is null &&
+        allowed.Resolve(ClickButton.Middle, null)?.Short?.Kind == ActionKind.TypeText &&
+        allowed.Resolve(ClickButton.Back, null)?.Short?.Kind == ActionKind.OpenApp;
+});
+Check("managed policy: restricted primary clicks pass through even with emergency registered", () =>
+{
+    var cfg = ClicksmithConfig.CreateDefault();
+    cfg.Settings.AllowPrimarySuppression = true;
+    cfg.ActiveProfile.Mappings.Add(new ButtonMapping { Label = "Left", Button = ClickButton.Left, DefaultAction = mute });
+    var locked = new CompiledConfig(cfg, new ManagedPolicy(IsManaged: true));
+    return locked.Resolve(new Trigger(ClickButton.Left), null, emergencyAvailable: true) is null;
+});
 Check("status keeps last skipped action", () =>
 {
     IpcFiles.Write(ClicksmithPaths.Status, new EngineStatus { LastSkipped = "x", LastSkippedAt = DateTimeOffset.UtcNow });
@@ -282,12 +306,90 @@ Check("router: identify reports once, then normal", () =>
 Check("router: identify ignores left click", () =>
     new ButtonRouter().OnInput(new Trigger(ClickButton.Left), true, 0, Snap(holdCfg, identify: Guid.NewGuid())).Result is null);
 
+// A scoped rule applies only to its target, including when a configured override is disabled.
+var scoped = ClicksmithConfig.CreateDefault();
+var scopedBack = new ButtonMapping { Label = "Teams Back", Button = ClickButton.Back };
+scopedBack.Overrides.Add(new AppOverride { App = "ms-teams.exe", AppName = "Teams", Action = mute });
+scoped.ActiveProfile.Mappings.Add(scopedBack);
+Check("router: app-only rule passes both edges through in other apps", () =>
+{
+    var router = new ButtonRouter();
+    var teams = Snap(scoped, "ms-teams.exe");
+    var other = Snap(scoped, "chrome.exe");
+    var mapped = router.OnInput(backT, true, 0, teams);
+    router.OnInput(backT, false, 10, teams);
+    return mapped.Swallow && mapped.Action == mute &&
+        router.OnInput(backT, true, 400, other) == Decision.PassThrough &&
+        router.OnInput(backT, false, 450, other) == Decision.PassThrough;
+});
+Check("router: disabled app rule passes through, explicit Nothing still blocks", () =>
+{
+    var config = scoped.Clone();
+    var rule = config.ActiveProfile.Mappings[0].Overrides[0];
+    rule.Enabled = false;
+    var disabled = new ButtonRouter().OnInput(backT, true, 0, Snap(config, "ms-teams.exe"));
+    rule.Enabled = true;
+    rule.Action = new ButtonAction { Kind = ActionKind.Nothing };
+    var blocked = new ButtonRouter().OnInput(backT, true, 0, Snap(config, "ms-teams.exe"));
+    return disabled == Decision.PassThrough && blocked.Swallow && blocked.Action is null;
+});
+Check("router: primary click passes through when emergency shortcut is unavailable", () =>
+{
+    var config = ClicksmithConfig.CreateDefault();
+    config.Settings.AllowPrimarySuppression = true;
+    config.ActiveProfile.Mappings.Add(new ButtonMapping { Label = "Left", Button = ClickButton.Left, DefaultAction = mute });
+    var compiled = new CompiledConfig(config);
+    var left = new Trigger(ClickButton.Left);
+    return compiled.Resolve(left, null) is null && compiled.Resolve(left, null, emergencyAvailable: true)?.Block == true;
+});
+Check("router: paused snapshot cancels tap and still swallows its release", () =>
+{
+    var router = new ButtonRouter();
+    router.OnInput(fwdT, true, 0, Snap(holdCfg));
+    var up = router.OnInput(fwdT, false, 250, Snap(holdCfg, active: false));
+    return up.Swallow && up.Action is null;
+});
+Check("router: app switch and test mode cancel held actions before timer fires", () =>
+{
+    var compiled = new CompiledConfig(holdCfg);
+    var original = new RouterSnapshot { Config = compiled, Window = 1 };
+    foreach (var next in new[] {
+        new RouterSnapshot { Config = compiled, Window = 2 },
+        new RouterSnapshot { Config = compiled, Window = 1, TestId = Guid.NewGuid(), TestUntilMs = 1000 }
+    })
+    {
+        var router = new ButtonRouter();
+        router.OnInput(fwdT, true, 0, original);
+        if (router.Tick(700, next) is not null || !router.OnInput(fwdT, false, 750, next).Swallow) return false;
+    }
+    return true;
+});
+Check("router: queued actions expire on focus change or pause and resume", () =>
+{
+    var compiled = new CompiledConfig(holdCfg);
+    var before = new RouterSnapshot { Config = compiled, Window = 1, Revision = 4 };
+    var resumed = new RouterSnapshot { Config = compiled, Window = 1, Revision = 6 };
+    return before.CanRun(before, 1, 200) && !before.CanRun(before, 2, 200) && !before.CanRun(resumed, 1, 200);
+});
+
 // --- Extra buttons (F13–F24) ---
 var dpi = new ButtonMapping { Label = "DPI Button", Button = ClickButton.Key, TriggerVk = 0x7C, DefaultAction = screenshot };
 var keyCfg = ClicksmithConfig.CreateDefault(); keyCfg.ActiveProfile.Mappings.Add(dpi); keyCfg.ActiveProfile.Mappings.Add(back);
 Check("extra key: valid config", () => { ConfigCodec.Validate(keyCfg); return true; });
 Check("extra key: listed for hot keys", () => new CompiledConfig(keyCfg).ExtraKeys.SequenceEqual(new ushort[] { 0x7C }));
 Check("extra key: resolves and runs", () => new ButtonRouter().OnInput(new Trigger(ClickButton.Key, 0x7C), true, 0, Snap(keyCfg)).Action == screenshot);
+Check("extra key: app scope, pause, test and identification govern registration", () =>
+{
+    var config = ClicksmithConfig.CreateDefault();
+    var key = new ButtonMapping { Label = "F13", Button = ClickButton.Key, TriggerVk = 0x7C };
+    key.Overrides.Add(new AppOverride { App = "ms-teams.exe", AppName = "Teams", Action = mute });
+    config.ActiveProfile.Mappings.Add(key);
+    return Snap(config, "ms-teams.exe").WantsExtraKey(0x7C, 0) &&
+        !Snap(config, "chrome.exe").WantsExtraKey(0x7C, 0) &&
+        !Snap(config, "ms-teams.exe", active: false).WantsExtraKey(0x7C, 0) &&
+        Snap(config, "ms-teams.exe", active: false, test: Guid.NewGuid()).WantsExtraKey(0x7C, 0) &&
+        Snap(config, "chrome.exe", active: false, identify: Guid.NewGuid()).WantsExtraKey(0x7D, 0);
+});
 Check("extra key: F13 name", () => new Trigger(ClickButton.Key, 0x7C).ToString() == "F13");
 Check("extra key: rejects non-F13–F24", () => { var c = keyCfg.Clone(); c.ActiveProfile.Mappings[0].TriggerVk = 0x41; return Throws<ConfigException>(() => ConfigCodec.Validate(c)); });
 Check("extra key: mouse buttons can't have a key", () => { var c = keyCfg.Clone(); c.ActiveProfile.Mappings[1].TriggerVk = 0x7C; return Throws<ConfigException>(() => ConfigCodec.Validate(c)); });
@@ -305,7 +407,7 @@ Check("extra key: hold works via router", () =>
 {
     var c = keyCfg.Clone(); c.ActiveProfile.Mappings[0].LongPressAction = mute;
     var r = new ButtonRouter(); var s0 = Snap(c); var t = new Trigger(ClickButton.Key, 0x7C);
-    r.OnInput(t, true, 0, s0); var a = r.Tick(600); return a == mute && r.OnInput(t, false, 700, s0).Action is null;
+    r.OnInput(t, true, 0, s0); var a = r.Tick(600, s0); return a == mute && r.OnInput(t, false, 700, s0).Action is null;
 });
 Check("app path must be .exe", () => { var c = config.Clone(); c.ActiveProfile.Mappings[0].Overrides[0].Path = "C:\\x\\teams.lnk"; return Throws<ConfigException>(() => ConfigCodec.Validate(c)); });
 

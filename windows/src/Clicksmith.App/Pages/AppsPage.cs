@@ -102,7 +102,7 @@ internal sealed class AppsPage
 
     private void ChooseButton(RunningApp app)
     {
-        var triggers = ClickButtons.All.Where(b => !ClickButtons.IsPrimary(b) || _s.Config.Settings.AllowPrimarySuppression)
+        var triggers = ClickButtons.All.Where(b => !ClickButtons.IsPrimary(b) || _s.CanChangePrimaryButtons)
             .Select(b => new Trigger(b))
             .Concat(_s.ActiveProfile.Mappings.Where(m => m.Button == ClickButton.Key).Select(m => m.Trigger))
             .ToList();

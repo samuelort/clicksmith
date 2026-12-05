@@ -2,8 +2,8 @@ namespace Clicksmith.Core;
 
 public static class ClicksmithInfo
 {
-    public const string Version = "2.5.0-beta.1";
-    public const string DisplayVersion = "2.5 Beta 1";
+    public const string Version = "2.5.0-beta.2";
+    public const string DisplayVersion = "2.5 Beta 2";
     public const string EngineProcessName = "Clicksmith.Engine";
     public const string AppProcessName = "Clicksmith";
     public const string Repository = "samuelort/clicksmith";
@@ -21,14 +21,16 @@ public sealed record ResolvedButton(Guid MappingId, string Label, ButtonAction? 
 public sealed class CompiledConfig
 {
     private readonly Dictionary<Trigger, ButtonMapping> _map;
+    private readonly ManagedPolicy _policy;
     public EngineSettings Settings { get; }
     public string ProfileName { get; }
     public int ActiveMappings => _map.Count;
     /// <summary>F13–F24 keys used by extra buttons in the active profile.</summary>
     public IReadOnlyList<ushort> ExtraKeys { get; }
 
-    public CompiledConfig(ClicksmithConfig c)
+    public CompiledConfig(ClicksmithConfig c, ManagedPolicy? policy = null)
     {
+        _policy = policy ?? new ManagedPolicy();
         Settings = c.Settings;
         var p = c.ActiveProfile;
         ProfileName = p.Name;
@@ -40,15 +42,24 @@ public sealed class CompiledConfig
 
     public ResolvedButton? Resolve(ClickButton b, string? app) => Resolve(new Trigger(b), app);
 
-    public ResolvedButton? Resolve(Trigger t, string? app)
+    public ResolvedButton? Resolve(Trigger t, string? app, bool emergencyAvailable = false)
     {
         if (!_map.TryGetValue(t, out var m)) return null;
+        if (ClickButtons.IsPrimary(t.Button) && (!_policy.PermitsPrimaryButtons ||
+            (Settings.AllowPrimarySuppression && !emergencyAvailable))) return null;
         var a = m.ActionFor(app);
+        var denied = a is not null && !_policy.Allows(a.Kind);
+        if (denied) a = null;
         var shortAction = a is { } x && x.Fires ? x : null;
-        var canBlock = t.IsKey || !ClickButtons.IsPrimary(t.Button) || Settings.AllowPrimarySuppression;
-        var longAction = m.HasLongPress && canBlock ? m.LongPressAction : null;
+        var canBlock = t.IsKey || !ClickButtons.IsPrimary(t.Button) || (Settings.AllowPrimarySuppression && emergencyAvailable);
+        var hold = m.HasLongPress ? m.LongPressAction : null;
+        var holdDenied = hold is not null && !_policy.Allows(hold.Kind);
+        var longAction = canBlock && !holdDenied ? hold : null;
         // A long press always needs the original press held back until we know which it was.
         // Extra keys are always consumed (they are registered as hot keys).
+        // A missing app override leaves the original button alone. A mapping with no app
+        // rules can still be explicitly configured to block the original on its own.
+        if (a is null && longAction is null && (denied || holdDenied || m.Overrides.Count > 0)) return null;
         var block = t.IsKey || canBlock && (m.BlockOriginal || longAction is not null);
         if (shortAction is null && longAction is null && !block) return null;
         return new ResolvedButton(m.Id, m.Label, shortAction, longAction, m.LongPressMs, block);

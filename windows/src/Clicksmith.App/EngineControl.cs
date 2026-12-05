@@ -64,6 +64,7 @@ internal sealed class EngineControl
 
     public static string? SetRunAtLogin(string name, string exe, bool on, string args = "")
     {
+        if (ManagedPolicy.Current.IsManaged) return "Startup is managed by your organisation.";
         try
         {
             using var key = Registry.CurrentUser.CreateSubKey(RunKey, true);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
 using Clicksmith.Core;
@@ -46,7 +47,6 @@ internal sealed class InputThread : IDisposable
         Post(w => w.SyncHotKeys());
     }
 
-    public void Cancel() => Post(w => w.Router.Cancel());
     public void Reinstall() => Post(w => w.Reinstall());
 
     private void Post(Action<InputWindow> action)
@@ -81,7 +81,6 @@ internal sealed class InputThread : IDisposable
         private readonly System.Windows.Forms.Timer _timer = new() { Interval = 15 };
         private readonly System.Windows.Forms.Timer _refresh = new() { Interval = 15 * 60_000 };
         private readonly HashSet<ushort> _registered = new();
-        private readonly HashSet<ushort> _unavailable = new();
         private readonly HashSet<ushort> _heldKeys = new();
         public ButtonRouter Router { get; } = new();
         public event Action? HandleCreatedOnce;
@@ -124,7 +123,7 @@ internal sealed class InputThread : IDisposable
 
         private void Apply(Decision d, RouterSnapshot s)
         {
-            if (d.Action is { } a) _owner._sender.Enqueue(a, s.App);
+            if (d.Action is { } a) _owner._sender.Enqueue(a, s);
             if (d.Result is { } r) _owner.Result?.Invoke(r);
             if ((Router.HasPending || _heldKeys.Count > 0) && !_timer.Enabled) _timer.Start();
         }
@@ -133,7 +132,7 @@ internal sealed class InputThread : IDisposable
         {
             var now = Environment.TickCount64;
             var s = _owner.Snapshot;
-            if (Router.Tick(now) is { } a) _owner._sender.Enqueue(a, s.App);
+            if (Router.Tick(now, s) is { } a) _owner._sender.Enqueue(a, s);
             if (_heldKeys.Count > 0)
             {
                 // Hot keys only report the press; the release is read from the key state.
@@ -155,9 +154,10 @@ internal sealed class InputThread : IDisposable
         {
             if (!IsHandleCreated) return;
             var s = _owner.Snapshot;
-            var want = new HashSet<ushort>(s.Config.ExtraKeys);
-            if (s.IdentifyId is not null && Environment.TickCount64 <= s.IdentifyUntilMs)
-                for (var vk = ClickButtons.FirstExtraKey; vk <= ClickButtons.LastExtraKey; vk++) want.Add(vk);
+            var now = Environment.TickCount64;
+            var want = new HashSet<ushort>();
+            for (var vk = ClickButtons.FirstExtraKey; vk <= ClickButtons.LastExtraKey; vk++)
+                if (s.WantsExtraKey(vk, now)) want.Add(vk);
             var changed = false;
             foreach (var vk in new List<ushort>(_registered))
             {
@@ -169,15 +169,13 @@ internal sealed class InputThread : IDisposable
             foreach (var vk in want)
             {
                 if (_registered.Contains(vk)) continue;
-                if (Native.RegisterHotKey(Handle, vk, Native.MOD_NOREPEAT, vk)) { _registered.Add(vk); _unavailable.Remove(vk); }
-                else _unavailable.Add(vk);
+                if (Native.RegisterHotKey(Handle, vk, Native.MOD_NOREPEAT, vk)) _registered.Add(vk);
                 changed = true;
             }
-            _unavailable.IntersectWith(want);
-            if (changed)
+                if (changed)
             {
                 var ok = new List<string>(); var bad = new List<string>();
-                foreach (var vk in s.Config.ExtraKeys) (_registered.Contains(vk) ? ok : bad).Add(KeyNames.Name(vk));
+                foreach (var vk in s.Config.ExtraKeys.Where(want.Contains)) (_registered.Contains(vk) ? ok : bad).Add(KeyNames.Name(vk));
                 _owner.ExtraKeysChanged?.Invoke(ok, bad);
             }
         }
@@ -187,10 +185,11 @@ internal sealed class InputThread : IDisposable
             if (m.Msg == Native.WM_HOTKEY)
             {
                 var vk = (ushort)m.WParam.ToInt32();
-                if (ClickButtons.IsExtraKey(vk) && _heldKeys.Add(vk))
+                var s = _owner.Snapshot;
+                var now = Environment.TickCount64;
+                if (_registered.Contains(vk) && s.WantsExtraKey(vk, now) && _heldKeys.Add(vk))
                 {
-                    var s = _owner.Snapshot;
-                    Apply(Router.OnInput(new Trigger(ClickButton.Key, vk), true, Environment.TickCount64, s), s);
+                    Apply(Router.OnInput(new Trigger(ClickButton.Key, vk), true, now, s), s);
                     if (!_timer.Enabled) _timer.Start();
                 }
                 return;

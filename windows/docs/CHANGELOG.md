@@ -1,5 +1,13 @@
 # Changelog (Windows)
 
+## 2.5 Beta 2
+
+- App-specific mappings pass through in other apps. Pausing, changing windows or switching
+  profiles cancels pending actions.
+- Primary-button remapping requires a registered emergency shortcut. Text actions are skipped when
+  Clicksmith cannot verify focus. Cancelling button identification stops capture in the engine.
+- .NET 10 builds and a self-contained, system-context Windows 11 installer for Intune pilots.
+
 ## 2.5.0 Beta 1 — private beta prep
 - Light mode: copper, sage, amber and grey text darkened to at least 4.75:1 contrast (WCAG AA); dark mode unchanged.
 - Skipped actions are visible: a banner on the Overview and a line in “Why isn't my button working?” when text wasn't typed (password field, sign-in prompt, busy app) or an app wasn't opened. The password-field check waits up to 750 ms instead of 400 ms.

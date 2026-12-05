@@ -31,6 +31,7 @@ internal static class UpdateChecker
 
     public static async Task<Result> CheckAsync()
     {
+        if (ManagedPolicy.Current.IsManaged) return new Result(false, "Updates are managed by your organisation.", null, null);
         try
         {
             using var http = Client();
@@ -60,6 +61,7 @@ internal static class UpdateChecker
     /// installer has started (the app should then quit).</summary>
     public static async Task<string?> InstallAsync(string tag, IProgress<string> progress)
     {
+        if (ManagedPolicy.Current.IsManaged) return "Updates are managed by your organisation.";
         if (!TagPattern.IsMatch(tag)) return "Invalid release tag.";
         var dir = Path.Combine(Path.GetTempPath(), "Clicksmith-update", tag);
         try
