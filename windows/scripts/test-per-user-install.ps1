@@ -30,23 +30,42 @@ public static class ClicksmithTestProfile
     if ($LASTEXITCODE) { throw 'Unable to give the test account access to its scratch folder.' }
     Copy-Item -LiteralPath $Installer -Destination (Join-Path $dir 'Clicksmith-Setup-PerUser.exe')
     @'
+param([string]$ProfilePath, [string]$ExpectedSid)
 $ErrorActionPreference = 'Stop'
 try {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = [Security.Principal.WindowsPrincipal]::new($identity)
     $adminSid = 'S-1-5-32-544'
-    if ($principal.IsInRole($adminSid) -or $adminSid -in $identity.Groups.Value -or $identity.IsSystem) {
-        throw 'Test must run as a standard user.'
+    if ($identity.User.Value -ne $ExpectedSid -or $principal.IsInRole($adminSid) -or
+        $adminSid -in $identity.Groups.Value -or $identity.IsSystem) {
+        throw 'Test must run as the temporary standard user.'
     }
 
-    # A non-interactive first logon can load the profile before its shell folders have been created.
-    $create = [Environment+SpecialFolderOption]::Create
-    foreach ($folder in 'ApplicationData', 'Programs', 'Startup') {
-        $path = [Environment]::GetFolderPath([Environment+SpecialFolder]$folder, $create)
-        if (-not $path) { throw "Windows did not initialise the test user's $folder folder." }
+    # A secondary logon on hosted CI does not initialise Explorer's shell folders.
+    # Configure the ordinary folder layout explicitly in this disposable profile's own hive.
+    $hive = [Microsoft.Win32.Registry]::Users.OpenSubKey($ExpectedSid, $true)
+    if (-not $hive) { throw 'Windows did not load the temporary user hive.' }
+    $localAppData = Join-Path $ProfilePath 'AppData\Local'
+    $roaming = Join-Path $ProfilePath 'AppData\Roaming'
+    $startMenu = Join-Path $roaming 'Microsoft\Windows\Start Menu'
+    $programs = Join-Path $startMenu 'Programs'
+    $startup = Join-Path $programs 'Startup'
+    $folders = @{
+        'AppData' = $roaming; 'Local AppData' = $localAppData;
+        'Start Menu' = $startMenu; 'Programs' = $programs; 'Startup' = $startup
     }
-    $localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData, $create)
-    if (-not $localAppData) { throw "Windows did not initialise the test user's LocalAppData folder." }
+    try {
+        foreach ($subKey in 'User Shell Folders', 'Shell Folders') {
+            $folderKey = $hive.CreateSubKey("Software\Microsoft\Windows\CurrentVersion\Explorer\$subKey")
+            try {
+                foreach ($entry in $folders.GetEnumerator()) {
+                    New-Item -ItemType Directory -Force -Path $entry.Value | Out-Null
+                    $folderKey.SetValue($entry.Key, $entry.Value, [Microsoft.Win32.RegistryValueKind]::String)
+                }
+            } finally { $folderKey.Dispose() }
+        }
+    } finally { $hive.Dispose() }
+
     $app = Join-Path $localAppData 'Programs\Clicksmith'
     $setup = Join-Path $PSScriptRoot 'Clicksmith-Setup-PerUser.exe'
     $uninstaller = Join-Path $app 'unins000.exe'
@@ -77,7 +96,7 @@ try {
 '@ | Set-Content (Join-Path $dir 'check.ps1')
     $credentials = [PSCredential]::new("$env:COMPUTERNAME\$user", (ConvertTo-SecureString $password -AsPlainText -Force))
     $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-    $arguments = '-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "{0}"' -f (Join-Path $dir 'check.ps1')
+    $arguments = '-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "{0}" -ProfilePath "{1}" -ExpectedSid "{2}"' -f (Join-Path $dir 'check.ps1'), $profile.ToString(), $localUser.SID.Value
     $test = Start-Process -FilePath $powershell -ArgumentList $arguments -WorkingDirectory $dir -Credential $credentials -LoadUserProfile -PassThru
     if (-not $test.WaitForExit(90000)) {
         $test.Kill()
