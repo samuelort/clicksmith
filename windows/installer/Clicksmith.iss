@@ -32,7 +32,12 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible or arm64
 ArchitecturesInstallIn64BitMode=x64compatible or arm64
 OutputDir={#OutputDir}
+#ifdef Standalone
+OutputBaseFilename=Clicksmith-Setup-PerUser
+MinVersion=10.0.22000
+#else
 OutputBaseFilename=Clicksmith-Setup-{#AppVersion}
+#endif
 SetupIconFile=..\assets\clicksmith.ico
 UninstallDisplayIcon={app}\Clicksmith.exe
 UninstallDisplayName=Clicksmith
@@ -42,7 +47,11 @@ WizardImageFile=wizard-large.bmp,wizard-large@2x.bmp
 WizardSmallImageFile=wizard-small.bmp,wizard-small@2x.bmp
 Compression=lzma2/max
 SolidCompression=yes
+#ifdef Standalone
+CloseApplications=force
+#else
 CloseApplications=no
+#endif
 RestartApplications=no
 
 [Languages]
@@ -58,11 +67,16 @@ RuntimeMissing=.NET 10 Desktop Runtime is still missing. The download page opens
 Name: "startengine"; Description: "{cm:StartEngine}"
 
 [Files]
+#ifdef Standalone
+Source: "{#Stage}\win-x64\*"; DestDir: "{app}"; Excludes: "managed-install"; Flags: recursesubdirs ignoreversion; Check: not IsArm64
+Source: "{#Stage}\win-arm64\*"; DestDir: "{app}"; Excludes: "managed-install"; Flags: recursesubdirs ignoreversion; Check: IsArm64
+#else
 Source: "{#Stage}\win-x64\app\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion; Check: not IsArm64
 Source: "{#Stage}\win-arm64\app\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion; Check: IsArm64
 Source: "{#Stage}\win-x64\scripts\verify.ps1"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "{#Stage}\win-x64\scripts\rollback.ps1"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "{#Stage}\win-x64\scripts\lib\*"; DestDir: "{app}\tools\lib"; Flags: ignoreversion
+#endif
 
 [Icons]
 Name: "{userprograms}\Clicksmith"; Filename: "{app}\Clicksmith.exe"; WorkingDir: "{app}"; Comment: "Mouse button remapper"
@@ -74,17 +88,22 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: 
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Clicksmith"; Flags: deletekey dontcreatekey
 
 [Run]
-Filename: "{app}\Clicksmith.Engine.exe"; WorkingDir: "{app}"; Flags: nowait skipifdoesntexist
+Filename: "{app}\Clicksmith.Engine.exe"; WorkingDir: "{app}"; Flags: nowait skipifdoesntexist skipifsilent
 Filename: "{app}\Clicksmith.exe"; WorkingDir: "{app}"; Description: "{cm:OpenApp}"; Flags: postinstall nowait skipifsilent
 
 [UninstallRun]
+#ifdef Standalone
+Filename: "{app}\Clicksmith.Engine.exe"; Parameters: "--stop-installed-processes"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "StopClicksmith"
+#else
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM Clicksmith.Engine.exe /F"; Flags: runhidden; RunOnceId: "StopEngine"
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM Clicksmith.exe /F"; Flags: runhidden; RunOnceId: "StopApp"
+#endif
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{localappdata}\Programs\Clicksmith.previous"
 
 [Code]
+#ifndef Standalone
 function RuntimeInstalled(): Boolean;
 var
   Rec: TFindRec;
@@ -132,14 +151,20 @@ begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM Clicksmith.exe /F', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Sleep(500);
 end;
+#endif
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
-  App, Prev, Config, Backups: String;
+  Config, Backups: String;
+#ifndef Standalone
+  App, Prev: String;
+#endif
 begin
   if CurStep = ssInstall then
   begin
+#ifndef Standalone
     StopClicksmith();
+#endif
     { Back up the setup, like every Clicksmith install. }
     Config := ExpandConstant('{userappdata}\Clicksmith\config.json');
     Backups := ExpandConstant('{userappdata}\Clicksmith\Configuration Backups');
@@ -148,6 +173,7 @@ begin
       ForceDirectories(Backups);
       FileCopy(Config, Backups + '\config-' + GetDateTimeString('yyyymmdd"T"hhnnss', #0, #0) + '-setup.json', False);
     end;
+#ifndef Standalone
     { Keep the current version for rollback (tools\rollback.ps1). }
     App := ExpandConstant('{app}');
     Prev := App + '.previous';
@@ -156,5 +182,6 @@ begin
       DelTree(Prev, True, True, True);
       RenameFile(App, Prev);
     end;
+#endif
   end;
 end;

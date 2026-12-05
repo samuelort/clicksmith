@@ -11,7 +11,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        if (args is ["--stop-installed-processes"] && Clicksmith.Core.ManagedPolicy.Current.IsManaged)
+        if (args is ["--stop-installed-processes"])
             return StopInstalledProcesses();
 
         using var single = new Mutex(true, @"Local\Clicksmith.Engine", out var created);

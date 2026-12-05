@@ -79,6 +79,22 @@ jobs:
         run: ./scripts/build-intune.ps1 -Iscc $env:CLICKSMITH_ISCC -ContentPrepTool $env:CLICKSMITH_INTUNE_TOOL -AllowUnsigned
       - name: Verify install, reinstall, and uninstall in System context
         run: ./scripts/test-intune-install.ps1
+      - name: Build offline per-user Windows installer
+        run: |
+          New-Item -ItemType Directory -Force build/per-user | Out-Null
+          $stage = (Resolve-Path build/intune/payload).Path
+          $output = (Resolve-Path build/per-user).Path
+          $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
+          $numeric = ($version -replace '-.*$', '') + '.0'
+          & $env:CLICKSMITH_ISCC /Q /DStandalone "/DAppVersion=$version" "/DNumericVersion=$numeric" "/DStage=$stage" "/DOutputDir=$output" installer/Clicksmith.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verify install, reinstall, and uninstall as a standard user
+        run: ./scripts/test-per-user-install.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Clicksmith-PerUser-unsigned-test
+          path: windows/build/per-user/Clicksmith-Setup-PerUser.exe
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: Clicksmith-Intune-unsigned-test
