@@ -20,7 +20,14 @@ try {
         throw 'Test must run as a standard user.'
     }
 
-    $localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
+    # A non-interactive first logon can load the profile before its shell folders have been created.
+    $create = [Environment+SpecialFolderOption]::Create
+    foreach ($folder in 'ApplicationData', 'Programs', 'Startup') {
+        $path = [Environment]::GetFolderPath([Environment+SpecialFolder]$folder, $create)
+        if (-not $path) { throw "Windows did not initialise the test user's $folder folder." }
+    }
+    $localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData, $create)
+    if (-not $localAppData) { throw "Windows did not initialise the test user's LocalAppData folder." }
     $app = Join-Path $localAppData 'Programs\Clicksmith'
     $setup = Join-Path $PSScriptRoot 'Clicksmith-Setup-PerUser.exe'
     $uninstaller = Join-Path $app 'unins000.exe'
