@@ -370,7 +370,8 @@ public struct EngineSettings: Codable, Hashable, Sendable {
         engineEnabled = true
         launchEngineAtLogin = true
         wakeRestartDelay = 2.0
-        duplicateGuardMs = 250
+        // 2.1: 50 ms (was 250) so quick repeated presses, like Volume Up three times, all count.
+        duplicateGuardMs = 50
         emergencyHotKeyEnabled = true
         allowPrimaryButtonSuppression = false
         diagnosticModeUntil = nil

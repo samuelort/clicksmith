@@ -15,6 +15,17 @@ Clicksmith deliberately separates configuration/UI from input handling.
 
 Shortcut and media-key posting must not perform file I/O, logging, script execution, networking or UI work.
 
+## Threads in the engine (2.1)
+
+| Thread | Owns | Talks to the other by |
+|---|---|---|
+| Input thread (`InputThread`, user-interactive QoS, own run loop) | `InputService`: IOHID manager, device report callbacks, `PressDispatcher`, button learning, the suppression event tap, `ActionPoster` | snapshots and learn results posted to the main queue |
+| Main thread | `Engine`: configuration, frontmost app, emergency hot key, Darwin notifications, permissions timer, sleep/wake, status file | an `InputContext` value posted to the input run loop |
+
+The two threads share no mutable state: the main thread builds an `InputContext` (compiled mappings, frontmost bundle ID, pause state, repeat guard, suppressed buttons) and hands it over whole. Nothing on the main thread, such as AppKit work, IPC or a slow status write, can delay a click or make macOS disable the event tap. On wake recovery the main thread asks the input thread to remove the tap (waiting at most one second) before exiting.
+
+`PressDispatcher` and `ReportRouter` in ClicksmithCore hold the press logic without IOKit or CoreGraphics, so it is tested with synthetic reports and a recording `ActionPerforming`. The repeat guard defaults to 50 ms: long enough to swallow switch bounce, short enough that three quick Volume Up presses all count.
+
 `CompiledConfig` pre-resolves mappings by physical device and frontmost bundle ID. App switches only rebuild watched lists when entering/leaving a profile that has overrides.
 
 ## Device policy

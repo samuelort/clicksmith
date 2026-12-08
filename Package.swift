@@ -18,6 +18,8 @@ let package = Package(
         .executableTarget(name: "Clicksmith", dependencies: ["ClicksmithCore"]),
         // XCTest-free test runner, so Command Line Tools-only Macs can verify the core.
         .executableTarget(name: "ClicksmithSelfTest", dependencies: ["ClicksmithCore"]),
-        .testTarget(name: "ClicksmithCoreTests", dependencies: ["ClicksmithCore"])
+        .testTarget(name: "ClicksmithCoreTests", dependencies: ["ClicksmithCore"], resources: [.copy("Fixtures")]),
+        // Engine pieces that run without devices or permissions (the input thread).
+        .testTarget(name: "ClicksmithEngineTests", dependencies: ["ClicksmithEngine"])
     ]
 )

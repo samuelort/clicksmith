@@ -102,7 +102,7 @@ public enum CoreChecks {
         check("reject non-JSON", (try? ConfigCodec.decode(Data("hello".utf8))) == nil)
         check("reject future schema", (try? ConfigCodec.decode(Data(#"{"schemaVersion":99,"settings":{},"mappings":[]}"#.utf8))) == nil)
         check("reject missing schema", (try? ConfigCodec.decode(Data(#"{"settings":{},"mappings":[]}"#.utf8))) == nil)
-        check("old settings get defaults", (try? ConfigCodec.decode(Data(#"{"schemaVersion":1,"settings":{"paused":true},"mappings":[]}"#.utf8)))?.settings.duplicateGuardMs == 250)
+        check("old settings get defaults", (try? ConfigCodec.decode(Data(#"{"schemaVersion":1,"settings":{"paused":true},"mappings":[]}"#.utf8)))?.settings.duplicateGuardMs == 50)
         var bad = mapping
         bad.button.mask = 0x30
         check("reject multi-bit mask", (try? ConfigCodec.validate(ClicksmithConfig(mappings: [bad]))) == nil)

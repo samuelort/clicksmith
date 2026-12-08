@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 2,
+  "settings": {},
+  "mappings": [
+    {
+      "id": "0B0E2F3A-1111-4C5D-8E9F-0000000000FF",
+      "device": { "vendorID": 273, "productID": 6258 },
+      "deviceName": "Rival",
+      "button": { "reportID": 1, "byteIndex": 1, "mask": 48 },
+      "label": "Two bits",
+      "enabled": true,
+      "defaultAction": { "kind": "mediaKey", "blockOriginal": false, "mediaKey": "mute" },
+      "overrides": []
+    }
+  ]
+}

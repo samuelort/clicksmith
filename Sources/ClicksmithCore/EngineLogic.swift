@@ -7,6 +7,12 @@ public struct WatchedButton: Hashable, Sendable {
     public let button: ButtonID
     public let action: ButtonAction
     public let mappingID: UUID
+
+    public init(button: ButtonID, action: ButtonAction, mappingID: UUID) {
+        self.button = button
+        self.action = action
+        self.mappingID = mappingID
+    }
 }
 
 /// Resolves the active mapping table. Called on config load, device connect and app switch —
@@ -86,11 +92,16 @@ public enum ReportMatcher {
 }
 
 /// Duplicate-press guard, per button.
+/// Swallows contact bounce and accidental double presses without dropping deliberate fast repeats.
 public final class PressGuard {
+    public let intervalMs: Int
     private let intervalNs: UInt64
     private var last: [ButtonID: UInt64] = [:]
 
-    public init(intervalMs: Int) { intervalNs = UInt64(max(0, intervalMs)) * 1_000_000 }
+    public init(intervalMs: Int) {
+        self.intervalMs = max(0, intervalMs)
+        intervalNs = UInt64(self.intervalMs) * 1_000_000
+    }
 
     public func allow(_ button: ButtonID, now: UInt64) -> Bool {
         if let l = last[button], now &- l < intervalNs { return false }
