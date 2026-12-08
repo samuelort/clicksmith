@@ -3,9 +3,21 @@
 The Windows app keeps its own changelog in `windows/docs/CHANGELOG.md`.
 Versions follow the `VERSION` file; release tags are `v` plus that version.
 
-## Unreleased (2.1)
+## 2.0.0-rc.4
 
-Hardening of the engine and the tests.
+Everything from the 2.1 hardening and 2.2 polish work, in one release candidate.
+
+### Look and feel (2.2)
+
+- **Native Mac window.** System sidebar (Overview, Buttons, Apps), unified toolbar, and Liquid Glass on macOS 26. macOS 13–15 keep the previous look.
+- **Separate Settings window (⌘,)** with General, Permissions, Diagnostics and About tabs, and a standard menu bar, so ⌘, ⌘W and copy and paste work.
+- **Svenska.** The whole app is available in Swedish and English.
+- **Shortcut labels follow your keyboard layout** (Å, Ä, Ö on Swedish), and holding fn is recorded.
+- **Smoother permissions.** Buttons open the right System Settings pane, the checklist updates live, and the engine restarts by itself when needed.
+- **VoiceOver** labels for the button list and text that follows the system text styles.
+- **Layered app icon** on macOS 26, and calmer wording throughout.
+
+### Engine and tests (2.1)
 
 - **Clicks no longer wait for anything else.** Mouse input, button actions and the button-blocking event tap run on their own high-priority thread instead of the main thread, so a busy moment in the engine (a file write, an app switch, a notification) can't lag a click.
 - **Fast repeated presses all count.** The repeat guard for new setups is 50 ms instead of 250 ms, so pressing Volume Up three times quickly raises the volume three times. Existing setups keep their value; change it in Settings › Behaviour.
