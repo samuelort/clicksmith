@@ -120,6 +120,40 @@ extension ButtonStyle where Self == AccentLinkStyle {
     static var accentLink: AccentLinkStyle { AccentLinkStyle() }
 }
 
+// MARK: - Liquid Glass (macOS 26) with fallbacks
+
+// Glass is for the controls layer only (status, primary buttons); cards and pages stay solid,
+// as Apple's guidelines ask. The SDK check keeps the app buildable with older Command Line
+// Tools; the runtime check keeps macOS 13–15 on the previous look.
+
+extension View {
+    /// Capsule of Liquid Glass on macOS 26, a quiet tinted capsule before.
+    @ViewBuilder func glassCapsule(fallback: Color) -> some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            glassEffect(.regular, in: Capsule())
+        } else {
+            background(Capsule().fill(fallback))
+        }
+        #else
+        background(Capsule().fill(fallback))
+        #endif
+    }
+
+    /// The one prominent action in a view: glass prominent on macOS 26, bordered prominent before.
+    @ViewBuilder func prominentButtonStyle() -> some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            buttonStyle(.glassProminent)
+        } else {
+            buttonStyle(.borderedProminent)
+        }
+        #else
+        buttonStyle(.borderedProminent)
+        #endif
+    }
+}
+
 // MARK: - Status
 
 struct StatusDot: View {
@@ -149,7 +183,7 @@ struct StatusPill: View {
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 4)
-        .background(Capsule().fill(Palette.stone.opacity(0.12)))
+        .glassCapsule(fallback: Palette.stone.opacity(0.12))
         .accessibilityElement(children: .combine)
     }
 }
@@ -271,7 +305,7 @@ struct AppChip: View {
     var body: some View {
         HStack(spacing: 5) {
             Image(nsImage: AppIcons.appIcon(bundleID: bundleID)).resizable().interpolation(.high).frame(width: 15, height: 15)
-            Text(action.display)
+            Text(action.localizedDisplay)
                 .font(.system(.callout, design: .rounded).weight(.medium))
                 .lineLimit(1)
                 .fixedSize()
@@ -280,9 +314,9 @@ struct AppChip: View {
         .padding(.trailing, 8)
         .padding(.vertical, 3)
         .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Palette.stone.opacity(0.11)))
-        .help("In \(appName): \(action.display)")
+        .help("In \(appName): \(action.localizedDisplay)")
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("In \(appName): \(action.display)")
+        .accessibilityLabel("In \(appName): \(action.localizedDisplay)")
     }
 }
 
@@ -294,7 +328,7 @@ struct MappingActionsView: View {
         let overrides = mapping.overrides.filter(\.enabled)
         HStack(spacing: 6) {
             if let d = mapping.defaultAction {
-                ShortcutBadge(text: d.display).help("Everywhere: \(d.display)")
+                ShortcutBadge(text: d.localizedDisplay).help("Everywhere: \(d.localizedDisplay)")
             }
             ForEach(Array(overrides.prefix(2))) { o in
                 AppChip(bundleID: o.bundleID, appName: o.appName, action: o.action)

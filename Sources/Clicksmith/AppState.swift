@@ -2,16 +2,15 @@ import SwiftUI
 import AppKit
 import ClicksmithCore
 
-/// Four sections (since 1.2).
+/// The main window's sidebar sections. Settings live in their own window (since 2.2).
 enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
-    case overview, buttons, apps, settings
+    case overview, buttons, apps
     var id: String { rawValue }
     var title: String {
         switch self {
         case .overview: return "Overview"
         case .buttons: return "Buttons"
         case .apps: return "Apps"
-        case .settings: return "Settings"
         }
     }
     var icon: String {
@@ -19,7 +18,6 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .overview: return "gauge.with.dots.needle.33percent"
         case .buttons: return "computermouse"
         case .apps: return "square.grid.2x2"
-        case .settings: return "gearshape"
         }
     }
 }
@@ -33,6 +31,14 @@ enum SettingsTab: String, CaseIterable, Identifiable, Hashable {
         case .permissions: return "Permissions"
         case .diagnostics: return "Diagnostics"
         case .about: return "About"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .general: return "gearshape"
+        case .permissions: return "hand.raised"
+        case .diagnostics: return "stethoscope"
+        case .about: return "info.circle"
         }
     }
 }
@@ -60,7 +66,6 @@ final class AppState: ObservableObject {
     @Published private(set) var engineInstalled = false
     @Published var engineMessage: String?
     @Published var selection: SidebarItem = .overview
-    @Published var settingsTab: SettingsTab = .general
     @Published var selectedDeviceID: String?
 
     @Published private(set) var activeLearn: LearnRequest?
@@ -84,9 +89,9 @@ final class AppState: ObservableObject {
 
     // MARK: - Navigation
 
+    /// Opens the Settings window (⌘,) on the given tab.
     func openSettings(_ tab: SettingsTab) {
-        selection = .settings
-        settingsTab = tab
+        SettingsWindowController.shared.show(tab)
     }
 
     // MARK: - Config

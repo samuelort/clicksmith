@@ -118,7 +118,7 @@ struct AppsView: View {
                     Text(m.label).font(.body.weight(.medium))
                     if state.hasSeveralMice { Text(m.deviceName).font(.caption).foregroundStyle(.secondary) }
                     Spacer()
-                    if let d = m.defaultAction { ShortcutBadge(text: d.display).opacity(m.enabled ? 1 : 0.4) }
+                    if let d = m.defaultAction { ShortcutBadge(text: d.localizedDisplay).opacity(m.enabled ? 1 : 0.4) }
                     Button("Edit") { editing = m }.buttonStyle(.accentLink)
                 }
             }
@@ -158,9 +158,9 @@ struct AppsView: View {
                     }
                     Spacer()
                     if let d = item.mapping.defaultAction {
-                        Text("instead of \(d.display)").font(.caption).foregroundStyle(.secondary)
+                        Text("instead of \(d.localizedDisplay)").font(.caption).foregroundStyle(.secondary)
                     }
-                    ShortcutBadge(text: item.override.action.display)
+                    ShortcutBadge(text: item.override.action.localizedDisplay)
                         .opacity(item.override.enabled ? 1 : 0.4)
                     Toggle("", isOn: Binding(get: { item.override.enabled },
                                              set: { state.toggleOverride(mappingID: item.mapping.id, overrideID: item.override.id, enabled: $0) }))

@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppLog.step("Configuration loaded (\(state.config.mappings.count) mappings, onboarding \(state.config.settings.onboardingCompleted ? "done" : "pending"))")
 
         NSApp.setActivationPolicy(state.config.settings.showDockIcon ? .regular : .accessory)
+        MainMenu.install()
         statusBar = StatusBarController(state: state)
         AppLog.step("Menu bar item created")
 

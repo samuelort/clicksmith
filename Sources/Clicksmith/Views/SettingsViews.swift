@@ -3,43 +3,7 @@ import AppKit
 import UniformTypeIdentifiers
 import ClicksmithCore
 
-/// One Settings section with tabs: General, Permissions, Diagnostics, About.
-struct SettingsContainer: View {
-    @ObservedObject private var state = AppState.shared
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("Settings").font(.largeTitle.weight(.semibold))
-                Spacer()
-                Picker("Section", selection: $state.settingsTab) {
-                    ForEach(SettingsTab.allCases) { tab in
-                        Text(tab == .permissions && state.missingPermissions > 0 ? "Permissions •" : tab.title).tag(tab)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(maxWidth: 420)
-            }
-            .frame(maxWidth: Space.maxContent)
-            .padding(.horizontal, Space.page)
-            .padding(.top, Space.xl)
-            .padding(.bottom, Space.s)
-            .frame(maxWidth: .infinity)
-
-            Group {
-                switch state.settingsTab {
-                case .general: GeneralSettingsView()
-                case .permissions: PermissionsView()
-                case .diagnostics: DiagnosticsView()
-                case .about: AboutView()
-                }
-            }
-            .frame(maxWidth: Space.maxContent + Space.page * 2)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        }
-    }
-}
+// The Settings window (⌘,) is built in SettingsWindowController: one toolbar tab per page below.
 
 // MARK: - General
 
@@ -156,8 +120,6 @@ struct GeneralSettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-        .background(Palette.canvas)
         .onAppear {
             // Read system state once when the tab opens, never during rendering.
             menuBarAtLogin = MenuBarLoginItem.isEnabled
@@ -241,7 +203,7 @@ struct PermissionsView: View {
                         Button("Restart Engine") {
                             state.engine.perform({ state.engine.restart() }) { state.engineMessage = $0; state.refreshStatus() }
                         }
-                        .buttonStyle(.borderedProminent)
+                        .prominentButtonStyle()
                     }
                 }
             }
@@ -348,8 +310,6 @@ struct DiagnosticsView: View {
             }
         }
         .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-        .background(Palette.canvas)
     }
 
     private var latencyText: String {

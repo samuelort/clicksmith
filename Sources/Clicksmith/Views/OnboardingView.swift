@@ -74,25 +74,25 @@ struct OnboardingView: View {
                 Button(inApplications ? "Get Started" : "Move to Applications") {
                     if inApplications { step = .engine } else { moveToApplications() }
                 }
-                .buttonStyle(.borderedProminent)
+                .prominentButtonStyle()
                 .keyboardShortcut(.defaultAction)
                 .disabled(working)
             case .engine:
                 if message != nil { Button("Skip for Now") { message = nil; step = .permissions } }
                 Button("Start Engine") { startEngine() }
-                    .buttonStyle(.borderedProminent)
+                    .prominentButtonStyle()
                     .keyboardShortcut(.defaultAction)
                     .disabled(working)
             case .permissions:
                 if !allGranted { Button("Finish Later") { step = .ready } }
                 Button("Continue") { step = .ready }
-                    .buttonStyle(.borderedProminent)
+                    .prominentButtonStyle()
                     .keyboardShortcut(.defaultAction)
                     .disabled(!allGranted)
             case .ready:
                 Button("Explore Overview") { finish(open: .overview) }
                 Button("Map My First Button") { finish(open: .buttons) }
-                    .buttonStyle(.borderedProminent)
+                    .prominentButtonStyle()
                     .keyboardShortcut(.defaultAction)
             }
         }

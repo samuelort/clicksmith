@@ -4,19 +4,21 @@ import ClicksmithCore
 
 // MARK: - Shell
 
-/// Custom sidebar (four sections, Clicksmith accent) running under the transparent title bar.
+/// Standard Mac sidebar window: system sidebar material (Liquid Glass on macOS 26),
+/// collapsible sidebar, ⌘1–⌘3 from the View menu. Settings live in their own window.
 struct MainView: View {
     @ObservedObject private var state = AppState.shared
 
     var body: some View {
-        HStack(spacing: 0) {
+        NavigationSplitView {
             Sidebar()
-                .frame(width: 196)
-            Divider()
+                .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 260)
+        } detail: {
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(Palette.canvas)
         }
+        .navigationSplitViewStyle(.balanced)
     }
 
     @ViewBuilder private var detail: some View {
@@ -24,7 +26,6 @@ struct MainView: View {
         case .overview: OverviewView()
         case .buttons: ButtonsView()
         case .apps: AppsView()
-        case .settings: SettingsContainer()
         }
     }
 }
@@ -32,63 +33,29 @@ struct MainView: View {
 private struct Sidebar: View {
     @ObservedObject private var state = AppState.shared
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(Array(SidebarItem.allCases.enumerated()), id: \.element) { index, item in
-                SidebarRow(item: item, selected: state.selection == item,
-                           badge: item == .settings && state.missingPermissions > 0) { state.selection = item }
-                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
-            }
-            Spacer()
-            HStack(spacing: Space.s) {
-                LogoImage(size: 18)
-                Text("Clicksmith \(ClicksmithInfo.displayVersion)").font(.caption).foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, Space.s)
-        }
-        .padding(.horizontal, 10)
-        .padding(.top, 14)
-        .padding(.bottom, 14)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(Palette.sidebar.ignoresSafeArea())
+    private var selection: Binding<SidebarItem?> {
+        Binding(get: { state.selection }, set: { if let item = $0 { state.selection = item } })
     }
-}
-
-private struct SidebarRow: View {
-    let item: SidebarItem
-    let selected: Bool
-    var badge = false
-    let action: () -> Void
-    @Local private var hovering = false
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 9) {
-                Image(systemName: item.icon)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(selected ? Palette.copper : Palette.stone)
-                    .frame(width: 20)
-                Text(item.title)
-                    .font(.system(size: 13, weight: selected ? .semibold : .regular))
-                    .foregroundStyle(Color.primary)
-                Spacer()
-                if badge {
-                    Circle().fill(Palette.amber).frame(width: 7, height: 7)
-                        .accessibilityLabel("Needs attention")
-                }
+        List(selection: selection) {
+            ForEach(SidebarItem.allCases) { item in
+                Label(item.title, systemImage: item.icon)
+                    .badge(item == .overview ? state.missingPermissions : 0)
+                    .tag(item)
             }
-            .padding(.horizontal, Space.s)
-            .frame(height: 32)
-            .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(selected ? Palette.copper.opacity(0.14) : (hovering ? Palette.stone.opacity(0.08) : Color.clear))
-            )
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .accessibilityLabel(item.title)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .listStyle(.sidebar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Button { state.openSettings(state.missingPermissions > 0 ? .permissions : .general) } label: {
+                StatusPill(state: state.healthVisual, text: state.healthTitle)
+            }
+            .buttonStyle(.plain)
+            .help("\(state.healthDetail). Click to open Settings.")
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Space.l)
+            .padding(.vertical, Space.m)
+        }
     }
 }
 
@@ -198,7 +165,7 @@ struct OverviewView: View {
         Card(title: "Your buttons", systemImage: "computermouse") {
             if state.config.mappings.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Nothing forged yet.").font(.title3.weight(.semibold))
+                    Text("No buttons mapped yet.").font(.title3.weight(.semibold))
                     Text("Map a mouse button to a shortcut, media key, app or text snippet.")
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -214,7 +181,7 @@ struct OverviewView: View {
             Spacer(minLength: 0)
             HStack {
                 Button { showNewMapping = true } label: { Label("New Mapping", systemImage: "plus") }
-                    .buttonStyle(.borderedProminent)
+                    .prominentButtonStyle()
                     .disabled(!canMap)
                     .help(canMap ? "Map another mouse button" : "Finish setup first")
                 Spacer()
@@ -294,7 +261,7 @@ struct OverviewView: View {
                 if state.engineRunning {
                     Button("Restart Engine") { restartEngine() }
                 } else {
-                    Button("Start Engine") { startEngine() }.buttonStyle(.borderedProminent)
+                    Button("Start Engine") { startEngine() }.prominentButtonStyle()
                 }
                 Button("Diagnostics") { state.openSettings(.diagnostics) }.buttonStyle(.accentLink)
             }

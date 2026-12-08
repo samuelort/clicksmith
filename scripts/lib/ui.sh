@@ -131,12 +131,10 @@ ui_banner() {
     printf '  %s⚒  CLICKSMITH%s\n' "$O$B" "$R"
   fi
   echo
-  printf '  %sForge every mouse button into something useful.%s\n' "$D" "$R"
+  printf '  %sGive every mouse button a useful job.%s\n' "$D" "$R"
   printf '  %s%s%s\n\n' "$G" "$1" "$R"
 }
 
-UI_QUIPS=("heating the forge" "teaching the mouse new tricks" "hammering out bugs" "polishing every pixel"
-          "convincing the compiler" "aligning the sparks" "tempering the steel" "counting mouse buttons")
 
 ui__bar() { # $1 = completed steps; 12 cells
   local filled=$(( $1 * 12 / (UI_TOTAL > 0 ? UI_TOTAL : 1) )) i out=""
@@ -175,8 +173,8 @@ ui_step() {
   while kill -0 "$UI_PID" 2>/dev/null; do
     el=$((SECONDS - start))
     quip=""
-    if [ "$cols" -ge 100 ] && [ $el -ge 3 ]; then
-      quip="${D}· ${UI_QUIPS[$(( (el / 4) % ${#UI_QUIPS[@]} ))]}…${R}"
+    if [ "$cols" -ge 100 ] && [ $el -ge 20 ]; then
+      quip="${D}· still working, details in the log${R}"
     fi
     printf '\r\033[K  %s%s%s %s%s%s  %s  %-30s %s%6s%s  %s' \
       "$O" "${spin[$((n % 10))]}" "$R" "$O" "$(ui__bar $((UI_I - 1)))" "$R" "$counter" "$label" "$G" "$(ui_fmt_time $el)" "$R" "$quip"
@@ -196,7 +194,7 @@ ui_step() {
 }
 
 ui__fail() {
-  printf '\n  %sThe forge went cold at “%s”.%s Last lines of the log:\n\n' "$ERR$B" "$1" "$R"
+  printf '\n  %sStopped at “%s”.%s Last lines of the log:\n\n' "$ERR$B" "$1" "$R"
   tail -n 25 "$UI_LOG" | sed 's/^/    │ /'
   printf '\n  Full log: %s\n' "$UI_LOG"
   printf '  Paste the lines above when asking for help. Nothing else was changed.\n\n'

@@ -4,7 +4,8 @@ import ClicksmithCore
 
 /// Press-to-record shortcut field. Uses a local event monitor, so it only sees keys typed
 /// into Clicksmith's own window while recording — no extra permission needed.
-/// Esc on its own cancels recording (⎋ with modifiers can still be recorded).
+/// Esc on its own cancels recording (⎋ with modifiers can still be recorded). Holding fn is
+/// recorded too, except on keys where macOS adds fn by itself (F-keys, arrows).
 struct ShortcutRecorder: View {
     @Binding var shortcut: KeyShortcut?
     @Local private var recording = false
@@ -16,14 +17,14 @@ struct ShortcutRecorder: View {
                 Button(action: toggle) {
                     HStack(spacing: 6) {
                         Image(systemName: recording ? "record.circle" : "keyboard")
-                        Text(recording ? "Press a shortcut… (Esc cancels)" : (shortcut?.display ?? "Record Shortcut"))
+                        Text(recording ? "Press a shortcut… (Esc cancels)" : (shortcut?.localizedDisplay ?? "Record Shortcut"))
                             .font(.system(.body, design: .rounded).weight(.medium))
                     }
                     .frame(minWidth: 170)
                 }
                 .buttonStyle(.bordered)
                 .tint(recording ? Color.ember : nil)
-                .accessibilityLabel(recording ? "Recording shortcut. Press the key combination, or Escape to cancel." : "Shortcut: \(shortcut?.display ?? "none"). Activate to record.")
+                .accessibilityLabel(recording ? "Recording shortcut. Press the key combination, or Escape to cancel." : "Shortcut: \(shortcut?.localizedDisplay ?? "none"). Activate to record.")
 
                 if !recording && shortcut != nil {
                     Button { shortcut = nil } label: { Image(systemName: "xmark.circle.fill") }
@@ -32,7 +33,7 @@ struct ShortcutRecorder: View {
                         .help("Clear shortcut")
                 }
             }
-            if let s = shortcut, let warning = KeyNames.warning(for: s) {
+            if let warning = shortcut?.localizedWarning {
                 Label(warning, systemImage: "exclamationmark.triangle")
                     .font(.caption)
                     .foregroundStyle(Palette.amber)
@@ -53,7 +54,8 @@ struct ShortcutRecorder: View {
                 stop()
                 return nil
             }
-            var name = KeyNames.name(for: event.keyCode)
+            // Name the key as the current layout prints it (Ö on Swedish, Z/Y swapped on German).
+            var name = KeyboardLayout.name(for: event.keyCode)
             if name.hasPrefix("Key "), let chars = event.charactersIgnoringModifiers, !chars.isEmpty {
                 name = chars.uppercased()
             }
@@ -62,7 +64,7 @@ struct ShortcutRecorder: View {
                                                shift: flags.contains(.shift),
                                                option: flags.contains(.option),
                                                control: flags.contains(.control),
-                                               function: false,
+                                               function: KeyboardLayout.isDeliberateFunction(flags, keyCode: event.keyCode),
                                                keyName: name)
             stop()
             return nil

@@ -81,6 +81,6 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     @objc private func openOverview() { MainWindowController.shared.show(.overview) }
     @objc private func openButtons() { MainWindowController.shared.show(.buttons) }
     @objc private func openApps() { MainWindowController.shared.show(.apps) }
-    @objc private func openSettings() { MainWindowController.shared.show(.settings) }
+    @objc private func openSettings() { SettingsWindowController.shared.show() }
     @objc private func quit() { NSApp.terminate(nil) }
 }

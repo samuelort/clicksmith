@@ -68,7 +68,7 @@ struct NewMappingSheet: View {
                     Button("Stop") { state.stopLearning() }
                 } else {
                     Button("Learn Button") { state.startLearning(device: device?.key, mode: .single) }
-                        .buttonStyle(.borderedProminent)
+                        .prominentButtonStyle()
                         .disabled(device == nil)
                 }
             }
@@ -211,7 +211,7 @@ struct MappingEditor: View {
                 Button("Cancel") { close() }.keyboardShortcut(.cancelAction)
                 Button(isNew ? "Add Mapping" : "Save") { save() }
                     .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.borderedProminent)
+                    .prominentButtonStyle()
                     .disabled(validationError != nil)
             }
             .padding(16)

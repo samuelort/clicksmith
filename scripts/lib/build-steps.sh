@@ -126,14 +126,14 @@ cs_sign() {
 }
 
 cs_build_all() {
-  ui_step "Checking the toolbox"        cs_check_toolchain
-  ui_step "Forging the self-tests"      cs_compile_tests
-  ui_step "Forging the input engine"    cs_compile_engine
-  ui_step "Forging the settings app"    cs_compile_app
-  ui_step "Stress-testing the metal"    cs_selftest
+  ui_step "Checking the build tools"    cs_check_toolchain
+  ui_step "Building the self-tests"     cs_compile_tests
+  ui_step "Building the input engine"   cs_compile_engine
+  ui_step "Building the settings app"   cs_compile_app
+  ui_step "Running the self-tests"      cs_selftest
   ui_note "$(tail -n 1 "$UI_TMP/selftest.txt" 2>/dev/null)"
   ui_step "Assembling the app bundle"   cs_assemble
-  ui_step "Painting the icons"          cs_icons
-  ui_step "Stamping the signature"      cs_sign
+  ui_step "Adding the icons"            cs_icons
+  ui_step "Signing the app"             cs_sign
 }
 CS_BUILD_STEPS=8
