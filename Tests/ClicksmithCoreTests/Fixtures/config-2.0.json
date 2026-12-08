@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 2,
+  "settings": {
+    "allowPrimaryButtonSuppression": false,
+    "diagnosticModeUntil": "2026-11-12T09:30:00Z",
+    "duplicateGuardMs": 250,
+    "emergencyHotKeyEnabled": true,
+    "engineEnabled": true,
+    "launchEngineAtLogin": true,
+    "onboardingCompleted": true,
+    "paused": false,
+    "showBuiltInDevices": false,
+    "showDockIcon": false,
+    "showMenuBarIcon": true,
+    "wakeRestartDelay": 2.5
+  },
+  "mappings": [
+    {
+      "id": "0B0E2F3A-1111-4C5D-8E9F-000000000001",
+      "device": { "vendorID": 273, "productID": 6258, "serial": "RV3-0042" },
+      "deviceName": "Rival 3 Wireless Gen 2",
+      "button": { "reportID": 1, "byteIndex": 1, "mask": 32 },
+      "label": "DPI Button",
+      "enabled": true,
+      "defaultAction": { "kind": "mediaKey", "blockOriginal": false, "mediaKey": "playPause" },
+      "overrides": []
+    },
+    {
+      "id": "0B0E2F3A-1111-4C5D-8E9F-000000000002",
+      "device": { "vendorID": 273, "productID": 6258 },
+      "deviceName": "Rival 3 Wireless Gen 2",
+      "button": { "reportID": 1, "byteIndex": 1, "mask": 8 },
+      "label": "Back",
+      "systemButtonNumber": 3,
+      "enabled": true,
+      "defaultAction": { "kind": "none", "blockOriginal": false },
+      "overrides": [
+        {
+          "id": "0B0E2F3A-1111-4C5D-8E9F-000000000003",
+          "bundleID": "com.microsoft.teams2",
+          "appName": "Microsoft Teams",
+          "enabled": true,
+          "action": {
+            "kind": "shortcut", "blockOriginal": true,
+            "shortcut": { "keyCode": 46, "command": true, "shift": true, "option": false, "control": false, "function": false, "keyName": "M" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "0B0E2F3A-1111-4C5D-8E9F-000000000004",
+      "device": { "vendorID": 273, "productID": 6258 },
+      "deviceName": "Rival 3 Wireless Gen 2",
+      "button": { "reportID": 1, "byteIndex": 1, "mask": 16 },
+      "label": "Forward",
+      "systemButtonNumber": 4,
+      "enabled": true,
+      "defaultAction": { "kind": "typeText", "blockOriginal": true, "text": "Med vänlig hälsning,\nSamuel" },
+      "overrides": [
+        {
+          "id": "0B0E2F3A-1111-4C5D-8E9F-000000000005",
+          "bundleID": "com.apple.Safari",
+          "appName": "Safari",
+          "enabled": false,
+          "action": { "kind": "openApp", "blockOriginal": false, "appBundleID": "com.apple.Notes", "appName": "Notes" }
+        }
+      ]
+    },
+    {
+      "id": "0B0E2F3A-1111-4C5D-8E9F-000000000006",
+      "device": { "vendorID": 1133, "productID": 45091 },
+      "deviceName": "MX Master 3S",
+      "button": { "reportID": 2, "byteIndex": 2, "mask": 1 },
+      "label": "Gesture",
+      "enabled": false,
+      "defaultAction": { "kind": "mediaKey", "blockOriginal": false, "mediaKey": "mute" },
+      "overrides": []
+    }
+  ]
+}

@@ -14,12 +14,30 @@ jobs:
           fetch-depth: 0
       - name: Build
         run: swift build -c release
+      - name: Core and engine build without warnings
+        # The input path is held to a stricter bar than the UI: any compiler warning fails CI.
+        run: |
+          swift build -c release --target ClicksmithCore -Xswiftc -warnings-as-errors
+          swift build -c release --target ClicksmithEngine -Xswiftc -warnings-as-errors
       - name: Core self-test
         run: '"$(swift build -c release --show-bin-path)/ClicksmithSelfTest"'
-      - name: XCTest
-        run: swift test
+      - name: XCTest (core, fixtures, fuzz, IPC files, input thread)
+        run: swift test --enable-code-coverage
+      - name: Coverage summary
+        continue-on-error: true
+        run: |
+          bin="$(swift build --show-bin-path)"
+          xcrun llvm-cov report "$bin/ClicksmithPackageTests.xctest/Contents/MacOS/ClicksmithPackageTests" \
+            -instr-profile "$bin/codecov/default.profdata" \
+            -ignore-filename-regex '(Tests|\.build|/Clicksmith/)' | tee coverage.txt
+          { echo '### Coverage (core and engine)'; echo '```'; tail -n 1 coverage.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Lint (swift-format, report only)
+        continue-on-error: true
+        run: swift format lint --recursive Sources/ClicksmithCore Sources/ClicksmithEngine Tests
       - name: Release manifest is current
         run: shasum -a 256 -c --quiet MANIFEST.sha256
+      - name: Every UI string has a Swedish translation
+        run: python3 scripts/check-localization.py
       - name: Install dmgbuild
         run: pip3 install --user --break-system-packages "dmgbuild==1.6.7" || pip3 install --user "dmgbuild==1.6.7"
       - name: Package universal app and DMG (ad-hoc)
@@ -37,6 +55,15 @@ jobs:
             [[ "$archs" == *arm64* && "$archs" == *x86_64* ]] || { echo "::error::$bin is not universal"; exit 1; }
           done
           ! grep -q "dmgbuild not found" build/dmg.log || { echo "::error::DMG was built without the styled layout"; exit 1; }
+      - name: Check translations and the macOS 26 icon are in the app
+        run: |
+          res="build/Clicksmith.app/Contents/Resources"
+          ls "$res"
+          for f in en.lproj/Localizable.strings sv.lproj/Localizable.strings Assets.car AppIcon.icns; do
+            [ -f "$res/$f" ] || { echo "::error::$f is missing from the app"; grep -A3 -i "actool\|icon" "$HOME/Library/Logs/Clicksmith-build.log" | tail -40; exit 1; }
+          done
+          plutil -lint "$res/sv.lproj/Localizable.strings"
+          xcrun assetutil --info "$res/Assets.car" | grep -E '"(Name|RenditionName|Idiom|Platform)"' | sort | uniq -c | head -20
       - uses: actions/upload-artifact@v4
         with:
           name: Clicksmith-macOS-dmg-adhoc

@@ -6,13 +6,18 @@ import Foundation
 /// crashes, the tap disappears and the mouse behaves normally again.
 /// Limitation: CGEvent mouse events carry no device identity, so blocking applies to that
 /// button number on every connected mouse.
+/// 2.1: the tap lives on the input thread's run loop and is only touched from that thread,
+/// so a busy main thread can no longer delay clicks or make macOS disable the tap.
 final class Suppressor {
     fileprivate var suppressed = Set<Int64>()
+    private let runLoop: CFRunLoop
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var includesPrimary = false
 
     var isActive: Bool { tap != nil }
+
+    init(runLoop: CFRunLoop) { self.runLoop = runLoop }
 
     func update(_ buttons: Set<Int>) {
         suppressed = Set(buttons.map { Int64($0) })
@@ -39,7 +44,7 @@ final class Suppressor {
             return
         }
         let src = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, t, 0)
-        CFRunLoopAddSource(CFRunLoopGetMain(), src, .commonModes)
+        CFRunLoopAddSource(runLoop, src, .commonModes)
         CGEvent.tapEnable(tap: t, enable: true)
         tap = t
         source = src
@@ -52,7 +57,7 @@ final class Suppressor {
             CGEvent.tapEnable(tap: t, enable: false)
             CFMachPortInvalidate(t)
         }
-        if let s = source { CFRunLoopRemoveSource(CFRunLoopGetMain(), s, .commonModes) }
+        if let s = source { CFRunLoopRemoveSource(runLoop, s, .commonModes) }
         if tap != nil { EngineLog.write("Suppression tap removed") }
         tap = nil
         source = nil
@@ -67,6 +72,7 @@ private let suppressorCallback: CGEventTapCallBack = { _, type, event, userInfo 
     guard let userInfo else { return Unmanaged.passUnretained(event) }
     let s = Unmanaged<Suppressor>.fromOpaque(userInfo).takeUnretainedValue()
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+        if type == .tapDisabledByTimeout { EngineLog.write("WARNING: event tap timed out; re-enabled") }
         s.reenable()
         return Unmanaged.passUnretained(event)
     }

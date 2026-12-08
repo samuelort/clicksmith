@@ -120,6 +120,40 @@ extension ButtonStyle where Self == AccentLinkStyle {
     static var accentLink: AccentLinkStyle { AccentLinkStyle() }
 }
 
+// MARK: - Liquid Glass (macOS 26) with fallbacks
+
+// Glass is for the controls layer only (status, primary buttons); cards and pages stay solid,
+// as Apple's guidelines ask. The SDK check keeps the app buildable with older Command Line
+// Tools; the runtime check keeps macOS 13–15 on the previous look.
+
+extension View {
+    /// Capsule of Liquid Glass on macOS 26, a quiet tinted capsule before.
+    @ViewBuilder func glassCapsule(fallback: Color) -> some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            glassEffect(.regular, in: Capsule())
+        } else {
+            background(Capsule().fill(fallback))
+        }
+        #else
+        background(Capsule().fill(fallback))
+        #endif
+    }
+
+    /// The one prominent action in a view: glass prominent on macOS 26, bordered prominent before.
+    @ViewBuilder func prominentButtonStyle() -> some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            buttonStyle(.glassProminent)
+        } else {
+            buttonStyle(.borderedProminent)
+        }
+        #else
+        buttonStyle(.borderedProminent)
+        #endif
+    }
+}
+
 // MARK: - Status
 
 struct StatusDot: View {
@@ -149,7 +183,7 @@ struct StatusPill: View {
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 4)
-        .background(Capsule().fill(Palette.stone.opacity(0.12)))
+        .glassCapsule(fallback: Palette.stone.opacity(0.12))
         .accessibilityElement(children: .combine)
     }
 }
@@ -158,7 +192,7 @@ struct StatusPill: View {
 
 /// Uniform card header: copper icon + medium secondary title, same baseline everywhere.
 struct CardHeader: View {
-    let title: String
+    let title: LocalizedStringKey
     let systemImage: String
     var body: some View {
         HStack(spacing: 7) {
@@ -166,15 +200,17 @@ struct CardHeader: View {
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Color.ember)
                 .frame(width: 14)
+                .accessibilityHidden(true)
             Text(title)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
         }
     }
 }
 
 struct Card<Content: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     let systemImage: String
     @ViewBuilder var content: Content
 
@@ -203,14 +239,30 @@ extension View {
 struct Banner: View {
     enum Kind { case info, warning, error }
     let kind: Kind
-    let text: String
-    var actionTitle: String?
+    let text: Text
+    var actionTitle: LocalizedStringKey?
     var action: (() -> Void)?
+
+    /// A banner with UI text (looked up in the strings files).
+    init(kind: Kind, text: LocalizedStringKey, actionTitle: LocalizedStringKey? = nil, action: (() -> Void)? = nil) {
+        self.kind = kind
+        self.text = Text(text)
+        self.actionTitle = actionTitle
+        self.action = action
+    }
+
+    /// A banner showing a message as it is, such as an error from macOS or the engine.
+    init(kind: Kind, verbatim: String, actionTitle: LocalizedStringKey? = nil, action: (() -> Void)? = nil) {
+        self.kind = kind
+        self.text = Text(verbatim: verbatim)
+        self.actionTitle = actionTitle
+        self.action = action
+    }
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: icon).foregroundStyle(tint)
-            Text(text).fixedSize(horizontal: false, vertical: true)
+            Image(systemName: icon).foregroundStyle(tint).accessibilityHidden(true)
+            text.fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: Space.s)
             if let actionTitle, let action { Button(actionTitle, action: action) }
         }
@@ -236,8 +288,8 @@ struct Banner: View {
 }
 
 struct PageHeader: View {
-    let title: String
-    let subtitle: String
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.largeTitle.weight(.semibold))
@@ -271,7 +323,7 @@ struct AppChip: View {
     var body: some View {
         HStack(spacing: 5) {
             Image(nsImage: AppIcons.appIcon(bundleID: bundleID)).resizable().interpolation(.high).frame(width: 15, height: 15)
-            Text(action.display)
+            Text(action.localizedDisplay)
                 .font(.system(.callout, design: .rounded).weight(.medium))
                 .lineLimit(1)
                 .fixedSize()
@@ -280,9 +332,9 @@ struct AppChip: View {
         .padding(.trailing, 8)
         .padding(.vertical, 3)
         .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Palette.stone.opacity(0.11)))
-        .help("In \(appName): \(action.display)")
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("In \(appName): \(action.display)")
+        .help("In \(appName): \(action.localizedDisplay)")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("In \(appName): \(action.localizedDisplay)")
     }
 }
 
@@ -294,13 +346,14 @@ struct MappingActionsView: View {
         let overrides = mapping.overrides.filter(\.enabled)
         HStack(spacing: 6) {
             if let d = mapping.defaultAction {
-                ShortcutBadge(text: d.display).help("Everywhere: \(d.display)")
+                ShortcutBadge(text: d.localizedDisplay).help("Everywhere: \(d.localizedDisplay)")
             }
             ForEach(Array(overrides.prefix(2))) { o in
                 AppChip(bundleID: o.bundleID, appName: o.appName, action: o.action)
             }
             if overrides.count > 2 {
-                Text("+\(overrides.count - 2)").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text(verbatim: "+\(overrides.count - 2)").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    .accessibilityLabel("\((overrides.count - 2).formatted()) more apps")
             }
             if mapping.defaultAction == nil && overrides.isEmpty {
                 Text("No action").font(.callout).foregroundStyle(.secondary)
@@ -313,15 +366,16 @@ struct MappingActionsView: View {
 
 /// Plain-language scope: where the button does something.
 func scopeText(_ m: ButtonMapping) -> String {
-    if !m.enabled { return "Off" }
+    if !m.enabled { return String(localized: "Off") }
     let apps = m.overrides.filter(\.enabled)
+    let count = apps.count.formatted()
     switch (m.defaultAction != nil, apps.count) {
-    case (true, 0): return "Everywhere"
-    case (true, 1): return "Everywhere · different in \(apps[0].appName)"
-    case (true, _): return "Everywhere · different in \(apps.count) apps"
-    case (false, 0): return "No action"
-    case (false, 1): return "Only in \(apps[0].appName)"
-    case (false, _): return "Only in \(apps.count) apps"
+    case (true, 0): return String(localized: "Everywhere")
+    case (true, 1): return String(localized: "Everywhere · different in \(apps[0].appName)")
+    case (true, _): return String(localized: "Everywhere · different in \(count) apps")
+    case (false, 0): return String(localized: "No action")
+    case (false, 1): return String(localized: "Only in \(apps[0].appName)")
+    case (false, _): return String(localized: "Only in \(count) apps")
     }
 }
 
@@ -346,7 +400,7 @@ struct MappingMenu: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .accessibilityLabel("More for \(mapping.label)")
+        .accessibilityLabel("More for \(mapping.displayLabel)")
     }
 }
 
@@ -363,8 +417,9 @@ struct MappingRow: View {
                 .font(.system(size: 13))
                 .foregroundStyle(mapping.enabled ? Color.ember : Palette.stone.opacity(0.6))
                 .frame(width: 16)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(mapping.label).font(.body.weight(.medium)).lineLimit(1)
+                Text(mapping.displayLabel).font(.body.weight(.medium)).lineLimit(1)
                 Text(showDevice ? "\(mapping.deviceName) · \(scopeText(mapping))" : scopeText(mapping))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
@@ -380,6 +435,7 @@ struct MappingRow: View {
         .onHover { hovering = $0 }
         .onTapGesture(count: 2, perform: onEdit)
         .help("Double-click to edit")
+        .accessibilityAction(named: Text("Edit")) { onEdit() }
     }
 }
 
@@ -393,7 +449,7 @@ private let relativeFormatter: RelativeDateTimeFormatter = {
 
 func relative(_ date: Date?) -> String {
     guard let date else { return "—" }
-    if abs(date.timeIntervalSinceNow) < 45 { return "just now" }
+    if abs(date.timeIntervalSinceNow) < 45 { return String(localized: "just now") }
     return relativeFormatter.localizedString(for: date, relativeTo: Date())
 }
 
@@ -401,7 +457,7 @@ func relative(_ date: Date?) -> String {
 func duration(since date: Date?) -> String {
     guard let date else { return "—" }
     let seconds = max(0, Date().timeIntervalSince(date))
-    if seconds < 60 { return "< 1 min" }
+    if seconds < 60 { return String(localized: "< 1 min") }
     let f = DateComponentsFormatter()
     f.unitsStyle = .abbreviated
     f.allowedUnits = seconds < 3600 ? [.minute] : (seconds < 86_400 ? [.hour, .minute] : [.day, .hour])
@@ -411,9 +467,9 @@ func duration(since date: Date?) -> String {
 
 func miceCount(_ n: Int) -> String {
     switch n {
-    case 0: return "None"
-    case 1: return "1 mouse"
-    default: return "\(n) mice"
+    case 0: return String(localized: "None")
+    case 1: return String(localized: "1 mouse")
+    default: return String(localized: "\(n.formatted()) mice")
     }
 }
 
@@ -421,7 +477,7 @@ func transportName(_ t: String?) -> String {
     let value = t ?? ""
     switch value {
     case "Bluetooth Low Energy": return "Bluetooth"
-    case "SPI", "FIFO": return "Built-in"
+    case "SPI", "FIFO": return String(localized: "Built-in")
     default: return value
     }
 }
@@ -438,7 +494,7 @@ func chooseApplication() -> (String, String)? {
     panel.allowedContentTypes = [.applicationBundle]
     panel.directoryURL = URL(fileURLWithPath: "/Applications")
     panel.allowsMultipleSelection = false
-    panel.prompt = "Choose"
+    panel.prompt = String(localized: "Choose")
     guard panel.runModal() == .OK, let url = panel.url, let bundle = Bundle(url: url),
           let id = bundle.bundleIdentifier else { return nil }
     let name = (bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)

@@ -101,7 +101,7 @@ UI, settings, diagnostics      ── JSON ─▶   input, actions, wake recover
 no input permissions           ◀─ status ─  owns input permissions
 ```
 
-Hot path: `IOHID report → rising edge on a watched bit → repeat guard → native action`. No logging, file I/O or UI work on that path. More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Hot path: `IOHID report → rising edge on a watched bit → repeat guard → native action`, on its own high-priority thread. No logging, file I/O or UI work on that path. More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Feedback
 

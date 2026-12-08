@@ -64,8 +64,8 @@ public enum SystemButton {
     }
 
     public static func suggestedLabel(for button: ButtonID, device: DeviceKey) -> String {
-        if KnownDevices.isRival3WirelessGen2(device), button == KnownDevices.rivalDPI {
-            return "DPI Button"
+        if let label = DeviceProfiles.profile(for: device)?.label(for: button) {
+            return label
         }
         if let n = guessNumber(for: button) {
             return n <= 4 ? name(n) : "Button \(n + 1)"
@@ -74,11 +74,12 @@ public enum SystemButton {
     }
 }
 
+/// Shortcuts to the Rival 3 profile for 1.x migration and tests. New code should use `DeviceProfiles`.
 public enum KnownDevices {
-    public static let rival = DeviceKey(vendorID: 0x0111, productID: 0x1872)
+    public static let rival = DeviceProfiles.rival3WirelessGen2.model
     public static let rivalDPI = ButtonID(reportID: 0x01, byteIndex: 1, mask: 0x20)
     public static func isRival3WirelessGen2(_ d: DeviceKey) -> Bool {
-        d.vendorID == rival.vendorID && d.productID == rival.productID
+        DeviceProfiles.profile(for: d) == DeviceProfiles.rival3WirelessGen2
     }
 }
 
@@ -370,7 +371,8 @@ public struct EngineSettings: Codable, Hashable, Sendable {
         engineEnabled = true
         launchEngineAtLogin = true
         wakeRestartDelay = 2.0
-        duplicateGuardMs = 250
+        // 2.1: 50 ms (was 250) so quick repeated presses, like Volume Up three times, all count.
+        duplicateGuardMs = 50
         emergencyHotKeyEnabled = true
         allowPrimaryButtonSuppression = false
         diagnosticModeUntil = nil

@@ -3,6 +3,30 @@
 The Windows app keeps its own changelog in `windows/docs/CHANGELOG.md`.
 Versions follow the `VERSION` file; release tags are `v` plus that version.
 
+## 2.0.0-rc.4
+
+Everything from the 2.1 hardening and 2.2 polish work, in one release candidate.
+
+### Look and feel (2.2)
+
+- **Native Mac window.** System sidebar (Overview, Buttons, Apps), unified toolbar, and Liquid Glass on macOS 26. macOS 13–15 keep the previous look.
+- **Separate Settings window (⌘,)** with General, Permissions, Diagnostics and About tabs, and a standard menu bar, so ⌘, ⌘W and copy and paste work.
+- **Svenska.** The whole app is available in Swedish and English.
+- **Shortcut labels follow your keyboard layout** (Å, Ä, Ö on Swedish), and holding fn is recorded.
+- **Smoother permissions.** Buttons open the right System Settings pane, the checklist updates live, and the engine restarts by itself when needed.
+- **VoiceOver** labels for the button list and text that follows the system text styles.
+- **Layered app icon** on macOS 26, and calmer wording throughout.
+
+### Engine and tests (2.1)
+
+- **Clicks no longer wait for anything else.** Mouse input, button actions and the button-blocking event tap run on their own high-priority thread instead of the main thread, so a busy moment in the engine (a file write, an app switch, a notification) can't lag a click.
+- **Fast repeated presses all count.** The repeat guard for new setups is 50 ms instead of 250 ms, so pressing Volume Up three times quickly raises the volume three times. Existing setups keep their value; change it in Settings › Behaviour.
+- **The engine is a proper login item.** "Start at login" now registers the engine with macOS (SMAppService), so it appears by name in System Settings › General › Login Items and keeps working when the app is moved. Existing installs move over automatically; if macOS refuses (some ad-hoc signed builds), Clicksmith falls back to the 2.0 launch agent. The engine now writes its own log file.
+- **Swift 6 concurrency checks.** The core and the engine compile under Swift 6's complete data-race checking; the engine coordinator is main-actor isolated and everything on the input path is confined to the input thread.
+- **Device knowledge is data.** Model-specific button names, like the Rival 3's DPI button, now come from device profiles in the core instead of special cases in the code, so supporting another mouse means adding a profile.
+- **Typing text no longer allocates per chunk** on the input path.
+- **Tests.** New XCTest suites for press dispatch, real 1.0 and 2.0 configuration files, IPC files and file trust, malformed HID reports and configs (fuzzing), and the input thread. CI now fails on compiler warnings in the core and engine, reports test coverage, and runs swift-format as a report-only lint.
+
 ## 2.0.0-rc.3
 
 - The disk image now opens in the designed install window. RC 2's release build could not find the DMG tool and fell back to a plain window.

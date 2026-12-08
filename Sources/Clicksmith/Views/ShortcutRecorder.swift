@@ -4,7 +4,8 @@ import ClicksmithCore
 
 /// Press-to-record shortcut field. Uses a local event monitor, so it only sees keys typed
 /// into Clicksmith's own window while recording — no extra permission needed.
-/// Esc on its own cancels recording (⎋ with modifiers can still be recorded).
+/// Esc on its own cancels recording (⎋ with modifiers can still be recorded). Holding fn is
+/// recorded too, except on keys where macOS adds fn by itself (F-keys, arrows).
 struct ShortcutRecorder: View {
     @Binding var shortcut: KeyShortcut?
     @Local private var recording = false
@@ -16,14 +17,16 @@ struct ShortcutRecorder: View {
                 Button(action: toggle) {
                     HStack(spacing: 6) {
                         Image(systemName: recording ? "record.circle" : "keyboard")
-                        Text(recording ? "Press a shortcut… (Esc cancels)" : (shortcut?.display ?? "Record Shortcut"))
+                        Text(recording ? String(localized: "Press a shortcut… (Esc cancels)")
+                                       : (shortcut?.localizedDisplay ?? String(localized: "Record Shortcut")))
                             .font(.system(.body, design: .rounded).weight(.medium))
                     }
                     .frame(minWidth: 170)
                 }
                 .buttonStyle(.bordered)
                 .tint(recording ? Color.ember : nil)
-                .accessibilityLabel(recording ? "Recording shortcut. Press the key combination, or Escape to cancel." : "Shortcut: \(shortcut?.display ?? "none"). Activate to record.")
+                .accessibilityLabel(recording ? String(localized: "Recording shortcut. Press the key combination, or Escape to cancel.")
+                                              : String(localized: "Shortcut: \(shortcut?.localizedDisplay ?? "—"). Activate to record."))
 
                 if !recording && shortcut != nil {
                     Button { shortcut = nil } label: { Image(systemName: "xmark.circle.fill") }
@@ -32,7 +35,7 @@ struct ShortcutRecorder: View {
                         .help("Clear shortcut")
                 }
             }
-            if let s = shortcut, let warning = KeyNames.warning(for: s) {
+            if let warning = shortcut?.localizedWarning {
                 Label(warning, systemImage: "exclamationmark.triangle")
                     .font(.caption)
                     .foregroundStyle(Palette.amber)
@@ -53,7 +56,8 @@ struct ShortcutRecorder: View {
                 stop()
                 return nil
             }
-            var name = KeyNames.name(for: event.keyCode)
+            // Name the key as the current layout prints it (Ö on Swedish, Z/Y swapped on German).
+            var name = KeyboardLayout.name(for: event.keyCode)
             if name.hasPrefix("Key "), let chars = event.charactersIgnoringModifiers, !chars.isEmpty {
                 name = chars.uppercased()
             }
@@ -62,7 +66,7 @@ struct ShortcutRecorder: View {
                                                shift: flags.contains(.shift),
                                                option: flags.contains(.option),
                                                control: flags.contains(.control),
-                                               function: false,
+                                               function: KeyboardLayout.isDeliberateFunction(flags, keyCode: event.keyCode),
                                                keyName: name)
             stop()
             return nil
@@ -90,7 +94,7 @@ struct ActionEditor: View {
             HStack(alignment: .top, spacing: 12) {
                 Picker("Action", selection: $action.kind) {
                     ForEach(ActionKind.allCases, id: \.self) { k in
-                        Label(k.title, systemImage: icon(k)).tag(k)
+                        Label(k.localizedTitle, systemImage: icon(k)).tag(k)
                     }
                 }
                 .pickerStyle(.menu)
@@ -103,7 +107,7 @@ struct ActionEditor: View {
                 case .mediaKey:
                     Picker("Key", selection: Binding(get: { action.mediaKey ?? .playPause },
                                                      set: { action.mediaKey = $0 })) {
-                        ForEach(MediaKey.allCases, id: \.self) { k in Text("\(k.symbol)  \(k.title)").tag(k) }
+                        ForEach(MediaKey.allCases, id: \.self) { k in Text(verbatim: "\(k.symbol)  \(k.localizedTitle)").tag(k) }
                     }
                     .pickerStyle(.menu)
                     .labelsHidden()
@@ -123,7 +127,7 @@ struct ActionEditor: View {
                               axis: .vertical)
                         .lineLimit(2...6)
                         .textFieldStyle(.roundedBorder)
-                    Text("\((action.text ?? "").count)/\(ButtonAction.maxTextLength) characters · typed into the app in front")
+                    Text("\((action.text ?? "").count.formatted())/\(ButtonAction.maxTextLength.formatted()) characters · typed into the app in front")
                         .font(.caption).foregroundStyle(.secondary)
                     Label("Don't store passwords here: the text is saved unencrypted, and it's never typed into password fields.",
                           systemImage: "lock.slash")
@@ -153,9 +157,9 @@ struct ActionEditor: View {
     private var blockNote: String? {
         guard action.blockOriginal, let n = systemButtonNumber else { return nil }
         if n <= 1 && !state.config.settings.allowPrimaryButtonSuppression {
-            return "Blocking \(SystemButton.name(n)) is off for safety. Allow it in Settings if you really need it."
+            return String(localized: "Blocking \(LocalizedButtonName.systemButton(n)) is off for safety. Allow it in Settings if you really need it.")
         }
-        return "\(SystemButton.name(n)) is blocked on all mice while this is active."
+        return String(localized: "\(LocalizedButtonName.systemButton(n)) is blocked on all mice while this is active.")
     }
 }
 
@@ -172,9 +176,9 @@ struct AppPickerRow: View {
             } else {
                 Text("No app chosen").foregroundStyle(.secondary)
             }
-            Menu(bundleID == nil ? "Choose App" : "Change") {
+            Menu(bundleID == nil ? String(localized: "Choose App") : String(localized: "Change")) {
                 ForEach(runningRegularApps(), id: \.processIdentifier) { app in
-                    Button(app.localizedName ?? app.bundleIdentifier ?? "App") {
+                    Button(app.localizedName ?? app.bundleIdentifier ?? String(localized: "App")) {
                         bundleID = app.bundleIdentifier
                         name = app.localizedName
                     }

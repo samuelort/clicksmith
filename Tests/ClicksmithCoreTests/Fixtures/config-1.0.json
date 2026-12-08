@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "settings": {
+    "paused": false,
+    "engineEnabled": true,
+    "launchEngineAtLogin": true,
+    "wakeRestartDelay": 2,
+    "duplicateGuardMs": 250,
+    "onboardingCompleted": true
+  },
+  "mappings": [
+    {
+      "id": "6F1C2C61-5D7A-4F5B-9F64-2B3E1C0A1001",
+      "device": { "vendorID": 273, "productID": 6258 },
+      "deviceName": "Rival 3 Wireless Gen 2",
+      "button": { "reportID": 1, "byteIndex": 1, "mask": 32 },
+      "label": "DPI Button",
+      "enabled": true,
+      "defaultAction": {
+        "mode": "shortcutKeepOriginal",
+        "shortcut": { "keyCode": 20, "command": true, "shift": true, "option": false, "control": false, "function": false, "keyName": "3" }
+      },
+      "overrides": []
+    },
+    {
+      "id": "6F1C2C61-5D7A-4F5B-9F64-2B3E1C0A1002",
+      "device": { "vendorID": 273, "productID": 6258 },
+      "deviceName": "Rival 3 Wireless Gen 2",
+      "button": { "reportID": 1, "byteIndex": 1, "mask": 8 },
+      "label": "Back",
+      "systemButtonNumber": 3,
+      "enabled": true,
+      "overrides": [
+        {
+          "id": "6F1C2C61-5D7A-4F5B-9F64-2B3E1C0A1003",
+          "bundleID": "com.microsoft.teams2",
+          "appName": "Microsoft Teams",
+          "enabled": true,
+          "action": {
+            "mode": "shortcutReplaceOriginal",
+            "shortcut": { "keyCode": 46, "command": true, "shift": true, "option": false, "control": false, "function": false, "keyName": "M" }
+          }
+        },
+        {
+          "id": "6F1C2C61-5D7A-4F5B-9F64-2B3E1C0A1004",
+          "bundleID": "us.zoom.xos",
+          "appName": "zoom.us",
+          "enabled": true,
+          "action": { "mode": "disableButton" }
+        }
+      ]
+    }
+  ]
+}

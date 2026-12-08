@@ -35,7 +35,13 @@ fi
 echo; printf '  %sEngine%s\n' "$B" "$R"
 PID="$(launchctl print "gui/$(id -u)/$LABEL" 2>/dev/null | awk '/^\tpid = /{print $3}')"
 if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then ok "Running (pid $PID)"; else bad "Not running — open Clicksmith and click Start Engine"; fi
-[ -f "$HOME/Library/LaunchAgents/$LABEL.plist" ] && ok "Starts at login" || warn "Not set to start at login"
+if launchctl print "gui/$(id -u)/$LABEL" 2>/dev/null | grep -q "Contents/Library/LaunchAgents/$LABEL.plist"; then
+  ok "Starts at login (Login Items)"
+elif [ -f "$HOME/Library/LaunchAgents/$LABEL.plist" ]; then
+  ok "Starts at login (launch agent)"
+else
+  warn "Not set to start at login"
+fi
 if [ -f "$SUPPORT/engine-status.json" ]; then
   EV="$(json engineVersion)"
   if [ -n "$APPV" ] && [ -n "$EV" ] && [ "$EV" != "$APPV" ]; then warn "Engine is $EV but the app is $APPV — restart the engine"; elif [ -n "$EV" ]; then ok "Engine version $EV"; fi
