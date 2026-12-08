@@ -37,31 +37,31 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         guard visual != lastVisual else { return }
         lastVisual = visual
         item.button?.image = AppIcons.menuBar(visual)
-        item.button?.setAccessibilityLabel("Clicksmith: \(state.healthTitle)")
+        item.button?.setAccessibilityLabel(String(localized: "Clicksmith: \(state.healthTitle)"))
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         state.refreshStatus()
         menu.removeAllItems()
 
-        menu.addItem(disabled("Clicksmith — \(state.healthTitle)"))
+        menu.addItem(disabled(String(localized: "Clicksmith — \(state.healthTitle)")))
         let mice = state.connectedMice.map(\.name).joined(separator: ", ")
-        menu.addItem(disabled("Mouse: \(mice.isEmpty ? "none connected" : mice)"))
-        menu.addItem(disabled("Buttons: \(state.config.mappings.filter(\.enabled).count) active"))
+        menu.addItem(disabled(mice.isEmpty ? String(localized: "Mouse: none connected") : String(localized: "Mouse: \(mice)")))
+        menu.addItem(disabled(String(localized: "Buttons: \(state.config.mappings.filter(\.enabled).count.formatted()) active")))
         menu.addItem(.separator())
 
-        menu.addItem(action(state.config.settings.paused ? "Resume Mappings" : "Pause Mappings", #selector(togglePause)))
+        menu.addItem(action(state.config.settings.paused ? String(localized: "Resume Mappings") : String(localized: "Pause Mappings"), #selector(togglePause)))
         if state.status?.emergencyPaused == true {
-            menu.addItem(action("Resume After Emergency Pause", #selector(resumeEmergency)))
+            menu.addItem(action(String(localized: "Resume After Emergency Pause"), #selector(resumeEmergency)))
         }
         menu.addItem(.separator())
-        menu.addItem(action("Open Clicksmith…", #selector(openOverview), key: "o"))
-        menu.addItem(action("Buttons…", #selector(openButtons)))
-        menu.addItem(action("Apps…", #selector(openApps)))
-        menu.addItem(action("Settings…", #selector(openSettings), key: ","))
+        menu.addItem(action(String(localized: "Open Clicksmith…"), #selector(openOverview), key: "o"))
+        menu.addItem(action(String(localized: "Buttons…"), #selector(openButtons)))
+        menu.addItem(action(String(localized: "Apps…"), #selector(openApps)))
+        menu.addItem(action(String(localized: "Settings…"), #selector(openSettings), key: ","))
         menu.addItem(.separator())
-        menu.addItem(disabled("The engine keeps running when you quit."))
-        menu.addItem(action("Quit Clicksmith", #selector(quit), key: "q"))
+        menu.addItem(disabled(String(localized: "The engine keeps running when you quit.")))
+        menu.addItem(action(String(localized: "Quit Clicksmith"), #selector(quit), key: "q"))
     }
 
     private func disabled(_ title: String) -> NSMenuItem {

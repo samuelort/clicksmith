@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         NSApp.setActivationPolicy(state.config.settings.showDockIcon ? .regular : .accessory)
         MainMenu.install()
+        PermissionFlow.shared.start()
         statusBar = StatusBarController(state: state)
         AppLog.step("Menu bar item created")
 

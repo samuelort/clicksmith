@@ -53,8 +53,10 @@ struct NewMappingSheet: View {
             VStack(spacing: 14) {
                 Image(systemName: learning ? "hand.point.up.left.fill" : "computermouse")
                     .font(.system(size: 46, weight: .light))
+                    .accessibilityHidden(true)
                     .foregroundStyle(learning ? Color.ember : Color.secondary)
-                Text(learning ? "Press the mouse button you want to configure." : "Click “Learn Button”, keep the mouse still, then press the button.")
+                Text(learning ? String(localized: "Press the mouse button you want to configure.")
+                              : String(localized: "Click “Learn Button”, keep the mouse still, then press the button."))
                     .multilineTextAlignment(.center)
                 if learning { ProgressView().controlSize(.small) }
             }
@@ -110,9 +112,9 @@ struct MappingEditor: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Image(systemName: "computermouse.fill").font(.title2).foregroundStyle(Color.ember)
+                Image(systemName: "computermouse.fill").font(.title2).foregroundStyle(Color.ember).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(isNew ? "New Mapping" : "Edit Mapping").font(.title3.weight(.semibold))
+                    Text(isNew ? String(localized: "New Mapping") : String(localized: "Edit Mapping")).font(.title3.weight(.semibold))
                     Text(m.deviceName).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -144,7 +146,7 @@ struct MappingEditor: View {
                                 HStack {
                                     Text("In \(o.appName)").font(.body.weight(.medium)).help(o.bundleID)
                                     Spacer()
-                                    Toggle("", isOn: $o.enabled).labelsHidden().toggleStyle(.switch).controlSize(.mini)
+                                    Toggle("Enabled in \(o.appName)", isOn: $o.enabled).labelsHidden().toggleStyle(.switch).controlSize(.mini)
                                     Button {
                                         let id = o.id
                                         DispatchQueue.main.async { m.overrides.removeAll { $0.id == id } }
@@ -159,8 +161,8 @@ struct MappingEditor: View {
                     }
                     Menu {
                         ForEach(runningRegularApps(), id: \.processIdentifier) { app in
-                            Button(app.localizedName ?? app.bundleIdentifier ?? "App") {
-                                addOverride(bundleID: app.bundleIdentifier ?? "", name: app.localizedName ?? "App")
+                            Button(app.localizedName ?? app.bundleIdentifier ?? String(localized: "App")) {
+                                addOverride(bundleID: app.bundleIdentifier ?? "", name: app.localizedName ?? String(localized: "App"))
                             }
                         }
                         Divider()
@@ -180,7 +182,7 @@ struct MappingEditor: View {
                     DisclosureGroup("Advanced", isExpanded: $showAdvanced) {
                         Picker("Normal macOS button", selection: $m.systemButtonNumber) {
                             Text("None / special button").tag(Int?.none)
-                            ForEach(0..<8, id: \.self) { n in Text(SystemButton.name(n)).tag(Int?.some(n)) }
+                            ForEach(0..<8, id: \.self) { n in Text(LocalizedButtonName.systemButton(n)).tag(Int?.some(n)) }
                         }
                         LabeledContent("Report ID", value: String(format: "0x%02X", m.button.reportID))
                         LabeledContent("Byte", value: "\(m.button.byteIndex)")
@@ -209,7 +211,7 @@ struct MappingEditor: View {
                 }
                 Spacer()
                 Button("Cancel") { close() }.keyboardShortcut(.cancelAction)
-                Button(isNew ? "Add Mapping" : "Save") { save() }
+                Button(isNew ? String(localized: "Add Mapping") : String(localized: "Save")) { save() }
                     .keyboardShortcut(.defaultAction)
                     .prominentButtonStyle()
                     .disabled(validationError != nil)
@@ -221,13 +223,13 @@ struct MappingEditor: View {
     }
 
     private var validationError: String? {
-        if m.label.trimmingCharacters(in: .whitespaces).isEmpty { return "Give the button a name." }
+        if m.label.trimmingCharacters(in: .whitespaces).isEmpty { return String(localized: "Give the button a name.") }
         var actions = m.overrides.map(\.action)
         if hasDefault { actions.append(defaultAction) }
-        if let problem = actions.compactMap(\.problem).first { return problem }
-        if !hasDefault && m.overrides.isEmpty { return "Choose an action for all apps or add at least one app." }
+        if let problem = actions.compactMap(\.localizedProblem).first { return problem }
+        if !hasDefault && m.overrides.isEmpty { return String(localized: "Choose an action for all apps or add at least one app.") }
         let ids = m.overrides.map(\.bundleID)
-        if Set(ids).count != ids.count { return "Each app can only appear once per button." }
+        if Set(ids).count != ids.count { return String(localized: "Each app can only appear once per button.") }
         return nil
     }
 

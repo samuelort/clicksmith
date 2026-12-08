@@ -51,8 +51,8 @@ struct AppsView: View {
                 ForEach(apps) { app in appCard(app) }
                 if apps.isEmpty { emptyCard }
                 if let last = state.lastUsedApp {
-                    Text(last.profile == nil ? "Last active: \(last.name) · Default profile"
-                                             : "Last active: \(last.name) · its own profile")
+                    Text(last.profile == nil ? String(localized: "Last active: \(last.name) · Default profile")
+                                             : String(localized: "Last active: \(last.name) · its own profile"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -67,7 +67,7 @@ struct AppsView: View {
             .tint(Color.ember)
         }
         .sheet(item: $editing) { (m: ButtonMapping) in MappingEditor(mapping: m, isNew: false).tint(Color.ember) }
-        .alert("Remove \(confirmRemove?.name ?? "app")?", isPresented: Binding(
+        .alert("Remove \(confirmRemove?.name ?? String(localized: "app"))?", isPresented: Binding(
             get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } })) {
             Button("Cancel", role: .cancel) { confirmRemove = nil }
             Button("Remove", role: .destructive) {
@@ -88,8 +88,8 @@ struct AppsView: View {
             if !running.isEmpty {
                 Section("Running apps") {
                     ForEach(running, id: \.processIdentifier) { app in
-                        Button(app.localizedName ?? app.bundleIdentifier ?? "App") {
-                            adding = PickedApp(id: app.bundleIdentifier ?? "", name: app.localizedName ?? "App")
+                        Button(app.localizedName ?? app.bundleIdentifier ?? String(localized: "App")) {
+                            adding = PickedApp(id: app.bundleIdentifier ?? "", name: app.localizedName ?? String(localized: "App"))
                         }
                     }
                 }
@@ -103,7 +103,8 @@ struct AppsView: View {
         }
         .fixedSize()
         .disabled(state.config.mappings.isEmpty)
-        .help(state.config.mappings.isEmpty ? "Map a mouse button first" : "Choose an app to give a button a different job")
+        .help(state.config.mappings.isEmpty ? String(localized: "Map a mouse button first")
+                                            : String(localized: "Choose an app to give a button a different job"))
     }
 
     // MARK: Cards
@@ -115,7 +116,7 @@ struct AppsView: View {
             }
             ForEach(defaults) { m in
                 HStack(spacing: Space.m) {
-                    Text(m.label).font(.body.weight(.medium))
+                    Text(m.displayLabel).font(.body.weight(.medium))
                     if state.hasSeveralMice { Text(m.deviceName).font(.caption).foregroundStyle(.secondary) }
                     Spacer()
                     if let d = m.defaultAction { ShortcutBadge(text: d.localizedDisplay).opacity(m.enabled ? 1 : 0.4) }
@@ -131,7 +132,8 @@ struct AppsView: View {
                 Image(nsImage: AppIcons.appIcon(bundleID: app.id)).resizable().interpolation(.high).frame(width: 32, height: 32)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(app.name).font(.title3.weight(.semibold))
-                    Text("\(app.items.count) button\(app.items.count == 1 ? "" : "s") changed")
+                    Text(app.items.count == 1 ? String(localized: "1 button changed")
+                                              : String(localized: "\(app.items.count.formatted()) buttons changed"))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -151,7 +153,7 @@ struct AppsView: View {
             ForEach(app.items) { item in
                 HStack(spacing: Space.m) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(item.mapping.label).font(.body.weight(.medium))
+                        Text(item.mapping.displayLabel).font(.body.weight(.medium))
                         if state.hasSeveralMice {
                             Text(item.mapping.deviceName).font(.caption).foregroundStyle(.secondary)
                         }
@@ -167,7 +169,7 @@ struct AppsView: View {
                         .labelsHidden()
                         .toggleStyle(.switch)
                         .controlSize(.mini)
-                        .accessibilityLabel("Enable \(item.mapping.label) in \(app.name)")
+                        .accessibilityLabel("Enable \(item.mapping.displayLabel) in \(app.name)")
                     Button("Edit") { editing = item.mapping }.buttonStyle(.accentLink)
                 }
             }
@@ -179,7 +181,7 @@ struct AppsView: View {
 
     private var emptyCard: some View {
         VStack(spacing: 10) {
-            Image(systemName: "square.grid.2x2").font(.system(size: 32, weight: .light)).foregroundStyle(Color.ember)
+            Image(systemName: "square.grid.2x2").font(.system(size: 32, weight: .light)).foregroundStyle(Color.ember).accessibilityHidden(true)
             Text("No app-specific buttons yet").font(.title3.weight(.semibold))
             Text("Example: make Back mute your microphone (⇧⌘M) only in Microsoft Teams.")
                 .foregroundStyle(.secondary)
@@ -213,7 +215,7 @@ struct AddAppSheet: View {
                         HStack {
                             Image(systemName: "computermouse.fill").foregroundStyle(Color.ember)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(m.label).font(.body.weight(.medium))
+                                Text(m.displayLabel).font(.body.weight(.medium))
                                 Text(m.deviceName).font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()

@@ -9,55 +9,55 @@ enum MainMenu {
         let main = NSMenu()
 
         // Clicksmith
-        let app = submenu(in: main, title: "Clicksmith")
-        app.addItem(item("About Clicksmith", #selector(MenuTarget.about), target: target))
+        let app = submenu(in: main, title: String(localized: "Clicksmith"))
+        app.addItem(item(String(localized: "About Clicksmith"), #selector(MenuTarget.about), target: target))
         app.addItem(.separator())
-        app.addItem(item("Settings…", #selector(MenuTarget.settings), key: ",", target: target))
+        app.addItem(item(String(localized: "Settings…"), #selector(MenuTarget.settings), key: ",", target: target))
         app.addItem(.separator())
-        let services = NSMenu(title: "Services")
-        let servicesItem = app.addItem(withTitle: "Services", action: nil, keyEquivalent: "")
+        let services = NSMenu(title: String(localized: "Services"))
+        let servicesItem = app.addItem(withTitle: String(localized: "Services"), action: nil, keyEquivalent: "")
         servicesItem.submenu = services
         NSApp.servicesMenu = services
         app.addItem(.separator())
-        app.addItem(item("Hide Clicksmith", #selector(NSApplication.hide(_:)), key: "h"))
-        app.addItem(item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), key: "h", modifiers: [.command, .option]))
-        app.addItem(item("Show All", #selector(NSApplication.unhideAllApplications(_:))))
+        app.addItem(item(String(localized: "Hide Clicksmith"), #selector(NSApplication.hide(_:)), key: "h"))
+        app.addItem(item(String(localized: "Hide Others"), #selector(NSApplication.hideOtherApplications(_:)), key: "h", modifiers: [.command, .option]))
+        app.addItem(item(String(localized: "Show All"), #selector(NSApplication.unhideAllApplications(_:))))
         app.addItem(.separator())
-        app.addItem(item("Quit Clicksmith", #selector(NSApplication.terminate(_:)), key: "q"))
+        app.addItem(item(String(localized: "Quit Clicksmith"), #selector(NSApplication.terminate(_:)), key: "q"))
 
         // Edit
-        let edit = submenu(in: main, title: "Edit")
-        edit.addItem(item("Undo", Selector(("undo:")), key: "z"))
-        edit.addItem(item("Redo", Selector(("redo:")), key: "z", modifiers: [.command, .shift]))
+        let edit = submenu(in: main, title: String(localized: "Edit"))
+        edit.addItem(item(String(localized: "Undo"), Selector(("undo:")), key: "z"))
+        edit.addItem(item(String(localized: "Redo"), Selector(("redo:")), key: "z", modifiers: [.command, .shift]))
         edit.addItem(.separator())
-        edit.addItem(item("Cut", #selector(NSText.cut(_:)), key: "x"))
-        edit.addItem(item("Copy", #selector(NSText.copy(_:)), key: "c"))
-        edit.addItem(item("Paste", #selector(NSText.paste(_:)), key: "v"))
-        edit.addItem(item("Select All", #selector(NSText.selectAll(_:)), key: "a"))
+        edit.addItem(item(String(localized: "Cut"), #selector(NSText.cut(_:)), key: "x"))
+        edit.addItem(item(String(localized: "Copy"), #selector(NSText.copy(_:)), key: "c"))
+        edit.addItem(item(String(localized: "Paste"), #selector(NSText.paste(_:)), key: "v"))
+        edit.addItem(item(String(localized: "Select All"), #selector(NSText.selectAll(_:)), key: "a"))
 
         // View
-        let view = submenu(in: main, title: "View")
+        let view = submenu(in: main, title: String(localized: "View"))
         for (index, section) in SidebarItem.allCases.enumerated() {
             let i = item(section.title, #selector(MenuTarget.showSection(_:)), key: "\(index + 1)", target: target)
             i.representedObject = section.rawValue
             view.addItem(i)
         }
         view.addItem(.separator())
-        view.addItem(item("Toggle Sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), key: "s", modifiers: [.command, .control]))
-        view.addItem(item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), key: "f", modifiers: [.command, .control]))
+        view.addItem(item(String(localized: "Toggle Sidebar"), #selector(NSSplitViewController.toggleSidebar(_:)), key: "s", modifiers: [.command, .control]))
+        view.addItem(item(String(localized: "Enter Full Screen"), #selector(NSWindow.toggleFullScreen(_:)), key: "f", modifiers: [.command, .control]))
 
         // Window
-        let window = submenu(in: main, title: "Window")
-        window.addItem(item("Minimize", #selector(NSWindow.performMiniaturize(_:)), key: "m"))
-        window.addItem(item("Zoom", #selector(NSWindow.performZoom(_:))))
-        window.addItem(item("Close", #selector(NSWindow.performClose(_:)), key: "w"))
+        let window = submenu(in: main, title: String(localized: "Window"))
+        window.addItem(item(String(localized: "Minimize"), #selector(NSWindow.performMiniaturize(_:)), key: "m"))
+        window.addItem(item(String(localized: "Zoom"), #selector(NSWindow.performZoom(_:))))
+        window.addItem(item(String(localized: "Close"), #selector(NSWindow.performClose(_:)), key: "w"))
         window.addItem(.separator())
-        window.addItem(item("Clicksmith", #selector(MenuTarget.mainWindow), key: "0", target: target))
+        window.addItem(item(String(localized: "Clicksmith"), #selector(MenuTarget.mainWindow), key: "0", target: target))
         NSApp.windowsMenu = window
 
         // Help
-        let help = submenu(in: main, title: "Help")
-        help.addItem(item("Clicksmith Help", #selector(MenuTarget.help), target: target))
+        let help = submenu(in: main, title: String(localized: "Help"))
+        help.addItem(item(String(localized: "Clicksmith Help"), #selector(MenuTarget.help), target: target))
         NSApp.helpMenu = help
 
         NSApp.mainMenu = main

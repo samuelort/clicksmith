@@ -60,7 +60,7 @@ struct OnboardingView: View {
                 }
             }
             .accessibilityElement()
-            .accessibilityLabel("Step \(step.rawValue + 1) of \(Step.allCases.count)")
+            .accessibilityLabel("Step \((step.rawValue + 1).formatted()) of \(Step.allCases.count.formatted())")
             Spacer()
             if step != .welcome && step != .ready {
                 Button("Back") { message = nil; step = Step(rawValue: step.rawValue - 1) ?? .welcome }
@@ -71,7 +71,7 @@ struct OnboardingView: View {
                 if !inApplications {
                     Button("Continue Without Moving") { step = .engine }
                 }
-                Button(inApplications ? "Get Started" : "Move to Applications") {
+                Button(inApplications ? String(localized: "Get Started") : String(localized: "Move to Applications")) {
                     if inApplications { step = .engine } else { moveToApplications() }
                 }
                 .prominentButtonStyle()
@@ -120,11 +120,11 @@ struct OnboardingView: View {
                        text: "Clicksmith is running from the disk image or Downloads. Move it to Applications first so the engine keeps working after you eject the disk image.")
                     .padding(.top, Space.s)
             }
-            if let message { Banner(kind: .error, text: message) }
+            if let message { Banner(kind: .error, verbatim: loc(message)) }
         }
     }
 
-    private func promise(_ icon: String, _ title: String, _ detail: String) -> some View {
+    private func promise(_ icon: String, _ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
         VStack(spacing: 6) {
             Image(systemName: icon).font(.title2).foregroundStyle(Color.ember).accessibilityHidden(true)
             Text(title).font(.headline)
@@ -147,7 +147,7 @@ struct OnboardingView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             if working { ProgressView("Starting the engine…").controlSize(.small) }
-            if let message { Banner(kind: .error, text: message) }
+            if let message { Banner(kind: .error, verbatim: loc(message)) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -155,36 +155,18 @@ struct OnboardingView: View {
     private var permissionsStep: some View {
         VStack(alignment: .leading, spacing: 14) {
             stepTitle("Allow two permissions", "Step 2 of 2")
-            Text("macOS asks before any app can read a mouse or send keystrokes. Click Open, then switch on “Clicksmith Engine”. This window updates by itself.")
+            Text("macOS asks before any app can read a mouse or send keystrokes. Click Open System Settings, switch on “Clicksmith Engine”, then come back. Clicksmith notices by itself.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            permission(1, "Input Monitoring", "So the engine can see which mouse button you press.",
-                       state.inputMonitoringGranted, SystemSettingsLink.inputMonitoring)
-            permission(2, "Accessibility", "So the engine can send the shortcut or action you assign.",
-                       state.accessibilityGranted, SystemSettingsLink.accessibility)
+            PermissionChecklist()
             if allGranted {
                 Banner(kind: .info, text: "All set. Clicksmith Engine can read your mouse and send actions.")
             } else if !state.engineRunning {
                 Banner(kind: .warning, text: "The engine isn't running yet. It may be restarting after a permission change.",
-                       actionTitle: "Restart Engine") { restartEngine() }
+                       actionTitle: "Restart Engine") { PermissionFlow.shared.restartEngine() }
             }
-            DisclosureGroup("“Clicksmith Engine” isn't in the list") {
-                VStack(alignment: .leading, spacing: Space.s) {
-                    Text("In System Settings click +, then choose Clicksmith Engine. It lives inside Clicksmith: click Show Engine below and drag it into the list.")
-                        .font(.callout).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    HStack {
-                        Button("Show Engine in Finder") {
-                            NSWorkspace.shared.activateFileViewerSelecting([state.engine.engineAppURL])
-                        }
-                        Button("Restart Engine") { restartEngine() }
-                    }
-                }
-                .padding(.top, Space.s)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .font(.callout)
-            if let message { Banner(kind: .error, text: message) }
+            PermissionTroubleshooting()
+            if let message { Banner(kind: .error, verbatim: loc(message)) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -195,9 +177,9 @@ struct OnboardingView: View {
                 .font(.system(size: 52, weight: .regular))
                 .foregroundStyle(allGranted ? Palette.sage : Palette.amber)
                 .accessibilityHidden(true)
-            Text(allGranted ? "You're ready" : "Almost ready").font(.largeTitle.weight(.semibold))
-            Text(allGranted ? "Here's how to make the most of Clicksmith."
-                            : "Permissions can be finished any time in Settings › Permissions. Until then your buttons work as usual.")
+            Text(allGranted ? String(localized: "You're ready") : String(localized: "Almost ready")).font(.largeTitle.weight(.semibold))
+            Text(allGranted ? String(localized: "Here's how to make the most of Clicksmith.")
+                            : String(localized: "Permissions can be finished any time in Settings › Permissions. Until then your buttons work as usual."))
                 .foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: Space.m) {
@@ -213,14 +195,14 @@ struct OnboardingView: View {
         }
     }
 
-    private func stepTitle(_ title: String, _ caption: String) -> some View {
+    private func stepTitle(_ title: LocalizedStringKey, _ caption: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(caption).font(.subheadline).foregroundStyle(.secondary)
             Text(title).font(.title.weight(.semibold))
         }
     }
 
-    private func tip(_ icon: String, _ title: String, _ detail: String) -> some View {
+    private func tip(_ icon: String, _ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.m) {
             Image(systemName: icon).foregroundStyle(Color.ember).frame(width: 20).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
@@ -228,27 +210,6 @@ struct OnboardingView: View {
                 Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
-    }
-
-    private func permission(_ number: Int, _ title: String, _ detail: String, _ granted: Bool, _ url: URL) -> some View {
-        HStack(spacing: Space.m) {
-            Image(systemName: granted ? "checkmark.circle.fill" : "\(number).circle")
-                .foregroundStyle(granted ? Palette.sage : Palette.amber)
-                .font(.title2)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline)
-                Text(granted ? "Allowed" : detail).font(.callout).foregroundStyle(.secondary)
-            }
-            Spacer()
-            if !granted { Button("Open") { NSWorkspace.shared.open(url) } }
-        }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.card))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .strokeBorder(granted ? Palette.sage.opacity(0.35) : Palette.stone.opacity(0.15)))
-        .accessibilityElement(children: .combine)
-        .accessibilityValue(granted ? "Allowed" : "Not allowed yet")
     }
 
     // MARK: - Actions
@@ -294,10 +255,6 @@ struct OnboardingView: View {
         }
     }
 
-    private func restartEngine() {
-        state.engine.perform({ state.engine.restart() }) { message = $0 }
-    }
-
     private func finish(open section: SidebarItem) {
         state.selection = section
         state.update { $0.settings.onboardingCompleted = true }
@@ -327,7 +284,8 @@ enum AppMover {
             }
             try fm.copyItem(at: Bundle.main.bundleURL, to: destination)
         } catch {
-            return "Couldn't copy Clicksmith to \(folder.path) (\(error.localizedDescription)). Drag Clicksmith into Applications in Finder instead, then open it from there."
+            let path = folder.path, reason = error.localizedDescription
+            return String(localized: "Couldn't copy Clicksmith to \(path) (\(reason)). Drag Clicksmith into Applications in Finder instead, then open it from there.")
         }
         let config = NSWorkspace.OpenConfiguration()
         config.createsNewApplicationInstance = true

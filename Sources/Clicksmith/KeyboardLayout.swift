@@ -30,7 +30,7 @@ enum KeyboardLayout {
     /// The label for a key in the current layout, e.g. "Ö" for key code 41 on Swedish.
     static func name(for keyCode: UInt16) -> String {
         if characterKeys.contains(keyCode), let c = character(for: keyCode) { return c }
-        return KeyNames.name(for: keyCode)
+        return loc(KeyNames.name(for: keyCode))   // "Space", "Page Up"… in the user's language
     }
 
     /// Whether the fn flag on this key is real (the user held fn) rather than implied by macOS.
@@ -103,29 +103,21 @@ extension KeyShortcut {
         let key = localizedKeyName
         let plainCommand = command && !shift && !option && !control
         switch key {
-        case "Q" where plainCommand: return "⌘Q quits the active app."
-        case "Q" where command && control && !shift && !option: return "⌃⌘Q locks the screen."
-        case "W" where plainCommand: return "⌘W closes the active window."
+        case "Q" where plainCommand: return String(localized: "⌘Q quits the active app.")
+        case "Q" where command && control && !shift && !option: return String(localized: "⌃⌘Q locks the screen.")
+        case "W" where plainCommand: return String(localized: "⌘W closes the active window.")
         default: break
         }
         switch (keyCode, command, shift, option, control) {
-        case (48, true, _, _, _): return "⌘⇥ is the app switcher."
-        case (49, true, false, false, false): return "⌘Space opens Spotlight."
-        case (53, true, false, true, false): return "⌥⌘⎋ opens Force Quit."
-        case (51, true, false, false, false): return "⌘⌫ moves files to the Bin in Finder."
+        case (48, true, _, _, _): return String(localized: "⌘⇥ is the app switcher.")
+        case (49, true, false, false, false): return String(localized: "⌘Space opens Spotlight.")
+        case (53, true, false, true, false): return String(localized: "⌥⌘⎋ opens Force Quit.")
+        case (51, true, false, false, false): return String(localized: "⌘⌫ moves files to the Bin in Finder.")
         default: break
         }
         if !command && !control && !option && !function && key.count == 1 {
-            return "A single key without modifiers will type into text fields."
+            return String(localized: "A single key without modifiers will type into text fields.")
         }
         return nil
-    }
-}
-
-extension ButtonAction {
-    /// Like `display`, with shortcuts named for the current keyboard layout.
-    var localizedDisplay: String {
-        if kind == .shortcut, let s = shortcut { return s.localizedDisplay }
-        return display
     }
 }

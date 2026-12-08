@@ -8,9 +8,9 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .overview: return "Overview"
-        case .buttons: return "Buttons"
-        case .apps: return "Apps"
+        case .overview: return String(localized: "Overview")
+        case .buttons: return String(localized: "Buttons")
+        case .apps: return String(localized: "Apps")
         }
     }
     var icon: String {
@@ -27,10 +27,10 @@ enum SettingsTab: String, CaseIterable, Identifiable, Hashable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .general: return "General"
-        case .permissions: return "Permissions"
-        case .diagnostics: return "Diagnostics"
-        case .about: return "About"
+        case .general: return String(localized: "General")
+        case .permissions: return String(localized: "Permissions")
+        case .diagnostics: return String(localized: "Diagnostics")
+        case .about: return String(localized: "About")
         }
     }
     var icon: String {
@@ -78,7 +78,8 @@ final class AppState: ObservableObject {
         do { config = try ConfigStore.load() }
         catch {
             config = ClicksmithConfig()
-            configLoadError = "\(error) Your existing file was left untouched; saving will replace it."
+            let reason = "\(error)"
+            configLoadError = String(localized: "\(reason) Your existing file was left untouched; saving will replace it.")
         }
         refreshStatus()
         observeEngine()
@@ -123,7 +124,7 @@ final class AppState: ObservableObject {
     func duplicate(_ m: ButtonMapping) {
         var copy = m
         copy.id = UUID()
-        copy.label += " copy"
+        copy.label += String(localized: " copy")
         copy.enabled = false
         upsert(copy)
     }

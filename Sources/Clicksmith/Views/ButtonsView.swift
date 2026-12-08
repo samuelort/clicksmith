@@ -27,14 +27,14 @@ struct ButtonsView: View {
 
     private var emptyState: some View {
         VStack(spacing: Space.m) {
-            Image(systemName: "computermouse").font(.system(size: 44, weight: .light)).foregroundStyle(Color.ember)
+            Image(systemName: "computermouse").font(.system(size: 44, weight: .light)).foregroundStyle(Color.ember).accessibilityHidden(true)
             Text("No mouse yet").font(.title2.weight(.semibold))
-            Text(!state.engineRunning ? "Start the engine to see your mice."
-                 : (state.inputMonitoringGranted ? "Connect a mouse and it appears here automatically."
-                    : "Mice appear once Input Monitoring is allowed."))
+            Text(!state.engineRunning ? String(localized: "Start the engine to see your mice.")
+                 : (state.inputMonitoringGranted ? String(localized: "Connect a mouse and it appears here automatically.")
+                    : String(localized: "Mice appear once Input Monitoring is allowed.")))
                 .foregroundStyle(.secondary)
             if state.engineRunning && !state.inputMonitoringGranted {
-                Button("Open Settings") { NSWorkspace.shared.open(SystemSettingsLink.inputMonitoring) }
+                Button("Open System Settings") { PermissionFlow.shared.open(.inputMonitoring) }
                     .buttonStyle(.accentLink)
             } else if state.hiddenBuiltInCount > 0 {
                 Button("Show built-in trackpad") { state.update { $0.settings.showBuiltInDevices = true } }
@@ -49,7 +49,9 @@ struct ButtonsView: View {
 
 struct MouseHotspot: Identifiable, Hashable {
     let id: String
+    /// English name, also saved as the mapping's label. Show `displayName` in the UI.
     let name: String
+    var displayName: String { LocalizedButtonName.display(name) }
     /// CGEvent button number for standard buttons; nil for special buttons (DPI, extra).
     let systemNumber: Int?
 
@@ -112,7 +114,7 @@ private struct DeviceButtonsPage: View {
             if devices.count > 1 {
                 Menu {
                     ForEach(devices) { d in
-                        Button(d.connected ? d.name : "\(d.name) (not connected)") { state.selectedDeviceID = d.id }
+                        Button(d.connected ? d.name : String(localized: "\(d.name) (not connected)")) { state.selectedDeviceID = d.id }
                     }
                 } label: {
                     Label("Switch Mouse", systemImage: "arrow.left.arrow.right")
@@ -125,8 +127,8 @@ private struct DeviceButtonsPage: View {
     private var subtitle: String {
         var parts: [String] = []
         if let m = device.manufacturer, !m.isEmpty { parts.append(m) }
-        parts.append(device.connected ? transportName(device.transport) : "Not connected")
-        parts.append("\(mappings.count) mapped")
+        parts.append(device.connected ? transportName(device.transport) : String(localized: "Not connected"))
+        parts.append(String(localized: "\(mappings.count.formatted()) mapped"))
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
@@ -139,7 +141,7 @@ private struct DeviceButtonsPage: View {
             HStack(alignment: .center, spacing: Space.xl + 4) {
                 MouseDiagram(hotspots: hotspots, pending: pending, hovered: $hovered,
                              mapped: { mapping(for: $0) != nil },
-                             help: { h in mapping(for: h).map { scopeText($0) } ?? "Not mapped" },
+                             help: { h in mapping(for: h).map { scopeText($0) } ?? String(localized: "Not mapped") },
                              onTap: tap)
                     .frame(width: 200, height: 290)
                 legend
@@ -147,7 +149,7 @@ private struct DeviceButtonsPage: View {
             if let pending {
                 HStack(spacing: Space.s) {
                     ProgressView().controlSize(.small)
-                    Text("Press \(pending.name) on your mouse now…").foregroundStyle(Color.ember)
+                    Text("Press \(pending.displayName) on your mouse now…").foregroundStyle(Color.ember)
                     Spacer()
                     Button("Cancel") { cancelLearning() }
                 }
@@ -156,8 +158,9 @@ private struct DeviceButtonsPage: View {
                 Label(learnMessage, systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
             }
             if !canLearn {
-                Label(!device.connected ? "Connect this mouse to learn new buttons."
-                      : (state.inputMonitoringGranted ? "Start the engine to learn new buttons." : "Allow Input Monitoring to learn new buttons."),
+                Label(!device.connected ? String(localized: "Connect this mouse to learn new buttons.")
+                      : (state.inputMonitoringGranted ? String(localized: "Start the engine to learn new buttons.")
+                         : String(localized: "Allow Input Monitoring to learn new buttons.")),
                       systemImage: "exclamationmark.triangle")
                     .font(.caption).foregroundStyle(Palette.amber)
             }
@@ -176,7 +179,7 @@ private struct DeviceButtonsPage: View {
         return Button { tap(h) } label: {
             HStack(spacing: 10) {
                 Circle().fill(m != nil ? Color.ember : Palette.stone.opacity(0.25)).frame(width: 8, height: 8)
-                Text(h.name).frame(width: 110, alignment: .leading)
+                Text(h.displayName).frame(minWidth: 110, alignment: .leading)
                 if let m {
                     MappingActionsView(mapping: m)
                 } else {
@@ -194,7 +197,10 @@ private struct DeviceButtonsPage: View {
         .onHover { inside in
             if inside { hovered = h.id } else if hovered == h.id { hovered = nil }
         }
-        .accessibilityLabel(m == nil ? "\(h.name), not mapped. Map." : "\(h.name), \(scopeText(m!)). Edit.")
+        .accessibilityLabel(m.map { String(localized: "\(h.displayName), \(scopeText($0))") } ?? String(localized: "\(h.displayName), not mapped"))
+        .accessibilityValue(m.map { $0.defaultAction?.localizedDisplay ?? "" } ?? "")
+        .accessibilityHint(m == nil ? String(localized: "Learns the button, then lets you choose what it does.")
+                                    : String(localized: "Opens the mapping."))
     }
 
     // MARK: Mappings on this mouse
@@ -251,7 +257,7 @@ private struct DeviceButtonsPage: View {
         guard let h = pending, let result, result.finished else { return }
         pending = nil
         guard let b = result.buttons.first(where: { device.key.matches($0.device) }) else {
-            learnMessage = "No button press was detected. Some buttons are handled inside the mouse and never reach macOS."
+            learnMessage = String(localized: "No button press was detected. Some buttons are handled inside the mouse and never reach macOS.")
             return
         }
         draft = state.mapping(for: b.device, button: b.button) ?? newMapping(button: b.button, hotspot: h)
@@ -283,8 +289,8 @@ private struct DeviceButtonsPage: View {
             }
             ForEach(detected) { d in
                 HStack {
-                    Image(systemName: "sparkle").foregroundStyle(Color.ember)
-                    Text(d.suggestedLabel)
+                    Image(systemName: "sparkle").foregroundStyle(Color.ember).accessibilityHidden(true)
+                    Text(d.displayLabel)
                     Spacer()
                     Button("Map…") { draft = MappingEditor.draft(from: d) }.buttonStyle(.accentLink)
                 }
@@ -298,13 +304,13 @@ private struct DeviceButtonsPage: View {
         Card(title: "Device", systemImage: "info.circle") {
             DisclosureGroup("Technical details", isExpanded: $showDetails) {
                 Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
-                    row("Status", device.connected ? "Connected" : "Not connected")
+                    row("Status", device.connected ? String(localized: "Connected") : String(localized: "Not connected"))
                     row("Connection", device.transport ?? "—")
-                    row("Built-in", device.isBuiltIn ? "Yes" : "No")
-                    row("Engine reads it", (device.listening ?? false) ? "Yes" : "No — idle until mapped")
+                    row("Built-in", device.isBuiltIn ? String(localized: "Yes") : String(localized: "No"))
+                    row("Engine reads it", (device.listening ?? false) ? String(localized: "Yes") : String(localized: "No — idle until mapped"))
                     row("Vendor ID", String(format: "0x%04X", device.key.vendorID))
                     row("Product ID", String(format: "0x%04X", device.key.productID))
-                    row("Serial", device.key.serial ?? "Not reported")
+                    row("Serial", device.key.serial ?? String(localized: "Not reported"))
                     row("Buttons in HID descriptor", device.declaredButtons > 0 ? "\(device.declaredButtons)" : "—")
                 }
                 .padding(.top, 6)
@@ -312,7 +318,7 @@ private struct DeviceButtonsPage: View {
         }
     }
 
-    @ViewBuilder private func row(_ label: String, _ value: String) -> some View {
+    @ViewBuilder private func row(_ label: LocalizedStringKey, _ value: String) -> some View {
         GridRow {
             Text(label).foregroundStyle(.secondary)
             Text(value).textSelection(.enabled)
@@ -364,8 +370,8 @@ struct MouseDiagram: View {
             part(.back, Capsule(), width: 11, height: 34).offset(x: -84, y: 28)
         }
         .frame(width: 200, height: 290)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Mouse diagram")
+        // The list beside the drawing says the same with more detail, so VoiceOver reads that.
+        .accessibilityHidden(true)
     }
 
     private func fill(_ h: MouseHotspot, base: Double) -> Color {
@@ -385,8 +391,9 @@ struct MouseDiagram: View {
         .buttonStyle(.plain)
         .background(Palette.card)
         .onHover { hover(h, $0) }
-        .help("\(h.name): \(help(h))")
-        .accessibilityLabel("\(h.name), \(help(h))")
+        .help("\(h.displayName): \(help(h))")
+        .accessibilityLabel("\(h.displayName), \(help(h))")
+        .accessibilityAddTraits(mapped(h) ? .isSelected : [])
     }
 
     private func part<S: Shape>(_ h: MouseHotspot, _ shape: S, width: CGFloat, height: CGFloat) -> some View {
@@ -398,7 +405,8 @@ struct MouseDiagram: View {
         }
         .buttonStyle(.plain)
         .onHover { hover(h, $0) }
-        .help("\(h.name): \(help(h))")
-        .accessibilityLabel("\(h.name), \(help(h))")
+        .help("\(h.displayName): \(help(h))")
+        .accessibilityLabel("\(h.displayName), \(help(h))")
+        .accessibilityAddTraits(mapped(h) ? .isSelected : [])
     }
 }

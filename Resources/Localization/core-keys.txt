@@ -1,0 +1,30 @@
+# English UI strings that reach the settings app from ClicksmithCore, the engine or
+# EngineController, translated with loc(_:). One per line; \n for a line break.
+Keyboard shortcut
+Media key
+Open app
+Type text
+Nothing
+Play / Pause
+Next Track
+Previous Track
+Volume Up
+Volume Down
+Mute
+Brightness Up
+Brightness Down
+Record a shortcut.
+Invalid key.
+Choose a media key.
+Choose an app to open.
+Enter the text to type.
+Text contains control characters.
+Space
+Home
+End
+Page Up
+Page Down
+Input Monitoring is not granted. Allow “Clicksmith Engine” in Privacy & Security.
+Engine not found inside the app bundle. Run scripts/install.sh.
+Allow “Clicksmith” in System Settings > General > Login Items so the engine can start at login.
+app

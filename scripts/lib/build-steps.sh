@@ -96,6 +96,9 @@ cat <<PLIST
   <key>CFBundleVersion</key><string>$CS_BUILD</string>
   <key>ClicksmithDisplayVersion</key><string>$CS_DISPLAY_VERSION</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleIconName</key><string>AppIcon</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>sv</string></array>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
@@ -115,6 +118,32 @@ cs_icons() {
   cp "$CS_APP/Contents/Resources/AppIcon.icns" "$CS_ENGINE/Contents/Resources/AppIcon.icns" || return 1
   cp Resources/MenuBar*.png Resources/LogoTile.png "$CS_APP/Contents/Resources/" || return 1
   rm -rf "$set"
+  cs__layered_icon || return 1
+  # Translations (English, Swedish). Plain .lproj folders, so no Xcode is needed.
+  cp -R Resources/Localization/*.lproj "$CS_APP/Contents/Resources/" || return 1
+}
+
+# macOS 26 layered icon (Liquid Glass) from Resources/AppIcon.icon. Needs actool from Xcode 26;
+# with older tools the app keeps the classic AppIcon.icns.
+cs__layered_icon() {
+  local out="build/icon-car"
+  if ! xcrun --find actool >/dev/null 2>&1; then
+    echo "actool not found (Command Line Tools only): using the classic icon"
+    return 0
+  fi
+  rm -rf "$out"; mkdir -p "$out"
+  if xcrun actool Resources/AppIcon.icon --compile "$out" --app-icon AppIcon \
+       --platform macosx --target-device mac --minimum-deployment-target 13.0 \
+       --output-partial-info-plist "$out/partial.plist" \
+       --errors --warnings --notices --output-format human-readable-text \
+     && [ -f "$out/Assets.car" ]; then
+    cp "$out/Assets.car" "$CS_APP/Contents/Resources/Assets.car" || return 1
+    cp "$out/Assets.car" "$CS_ENGINE/Contents/Resources/Assets.car" || return 1
+    echo "Layered icon compiled"
+  else
+    echo "actool could not compile AppIcon.icon (needs Xcode 26): using the classic icon"
+  fi
+  rm -rf "$out"
 }
 
 cs_sign() {
@@ -133,7 +162,7 @@ cs_build_all() {
   ui_step "Running the self-tests"      cs_selftest
   ui_note "$(tail -n 1 "$UI_TMP/selftest.txt" 2>/dev/null)"
   ui_step "Assembling the app bundle"   cs_assemble
-  ui_step "Adding the icons"            cs_icons
+  ui_step "Adding icons and languages"  cs_icons
   ui_step "Signing the app"             cs_sign
 }
 CS_BUILD_STEPS=8
