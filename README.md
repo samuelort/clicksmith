@@ -74,7 +74,7 @@ cd clicksmith
 ./scripts/install.sh
 ```
 
-The installer checks every file against the release manifest, builds, runs the 96 core self-tests, installs to `/Applications` and opens Clicksmith.
+The installer checks every file against the release manifest, builds, runs the 94 core self-tests, installs to `/Applications` and opens Clicksmith.
 
 Health check:
 

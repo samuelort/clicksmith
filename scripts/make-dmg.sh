@@ -5,7 +5,9 @@
 #   ./scripts/make-dmg.sh --build    builds first
 # The styled layout needs dmgbuild (pip3 install dmgbuild); without it a plain DMG is made.
 set -euo pipefail
-export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$HOME/.local/bin:$HOME/Library/Python/3.9/bin:$PATH"
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH:$HOME/.local/bin"
+# pip3 install --user puts dmgbuild in ~/Library/Python/<version>/bin, which is rarely on PATH.
+for d in "$HOME"/Library/Python/*/bin; do [ -d "$d" ] && PATH="$PATH:$d"; done
 cd "$(dirname "$0")/.."
 [ "${1:-}" = "--build" ] && ./scripts/build-app.sh --no-anim
 
