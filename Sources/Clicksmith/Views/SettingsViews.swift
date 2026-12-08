@@ -3,43 +3,7 @@ import AppKit
 import UniformTypeIdentifiers
 import ClicksmithCore
 
-/// One Settings section with tabs: General, Permissions, Diagnostics, About.
-struct SettingsContainer: View {
-    @ObservedObject private var state = AppState.shared
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("Settings").font(.largeTitle.weight(.semibold))
-                Spacer()
-                Picker("Section", selection: $state.settingsTab) {
-                    ForEach(SettingsTab.allCases) { tab in
-                        Text(tab == .permissions && state.missingPermissions > 0 ? "Permissions •" : tab.title).tag(tab)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(maxWidth: 420)
-            }
-            .frame(maxWidth: Space.maxContent)
-            .padding(.horizontal, Space.page)
-            .padding(.top, Space.xl)
-            .padding(.bottom, Space.s)
-            .frame(maxWidth: .infinity)
-
-            Group {
-                switch state.settingsTab {
-                case .general: GeneralSettingsView()
-                case .permissions: PermissionsView()
-                case .diagnostics: DiagnosticsView()
-                case .about: AboutView()
-                }
-            }
-            .frame(maxWidth: Space.maxContent + Space.page * 2)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        }
-    }
-}
+// The Settings window (⌘,) is built in SettingsWindowController: one toolbar tab per page below.
 
 // MARK: - General
 
@@ -107,8 +71,8 @@ struct GeneralSettingsView: View {
                 Text("Safety")
             } footer: {
                 Text(s.allowPrimaryButtonSuppression
-                     ? "The emergency shortcut stays on while click blocking is allowed, so you can't lock yourself out."
-                     : "⌃⌥⌘⎋ pauses every mapping and button block instantly.")
+                     ? String(localized: "The emergency shortcut stays on while click blocking is allowed, so you can't lock yourself out.")
+                     : String(localized: "⌃⌥⌘⎋ pauses every mapping and button block instantly."))
                     .font(.caption).foregroundStyle(.secondary)
             }
 
@@ -152,12 +116,10 @@ struct GeneralSettingsView: View {
             }
 
             if let message {
-                Section { Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(Palette.amber) }
+                Section { Label(loc(message), systemImage: "exclamationmark.triangle").foregroundStyle(Palette.amber) }
             }
         }
         .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-        .background(Palette.canvas)
         .onAppear {
             // Read system state once when the tab opens, never during rendering.
             menuBarAtLogin = MenuBarLoginItem.isEnabled
@@ -210,68 +172,16 @@ struct GeneralSettingsView: View {
 // MARK: - Permissions
 
 struct PermissionsView: View {
-    @ObservedObject private var state = AppState.shared
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
-                Text("Only Clicksmith Engine needs input permissions. The settings app needs none.")
+                Text("Only Clicksmith Engine needs these permissions. The settings app needs none. Clicksmith notices changes by itself and restarts the engine when needed.")
                     .foregroundStyle(.secondary)
-                PermissionRow(title: "Input Monitoring",
-                              detail: "Lets Clicksmith Engine see which mouse button you press. Button events are processed locally and never stored or transmitted.",
-                              granted: state.inputMonitoringGranted,
-                              unknown: state.status == nil,
-                              url: SystemSettingsLink.inputMonitoring)
-                PermissionRow(title: "Accessibility",
-                              detail: "Lets Clicksmith Engine send the action you assign, and block a button's original action if you ask it to.",
-                              granted: state.accessibilityGranted,
-                              unknown: state.status == nil,
-                              url: SystemSettingsLink.accessibility)
-                Card(title: "If Clicksmith Engine isn't in the list", systemImage: "questionmark.circle") {
-                    Text("1. Open the setting above and click +.\n2. Click “Show Engine in Finder” and drag “Clicksmith Engine” into the list (or press ⌘⇧G and paste the path).\n3. Switch it on, then click “Restart Engine”.\n\nAfter rebuilding Clicksmith, remove the old entry and add it again — local builds get a new signature on every build.")
-                        .fixedSize(horizontal: false, vertical: true)
-                    HStack {
-                        Button("Show Engine in Finder") {
-                            NSWorkspace.shared.activateFileViewerSelecting([state.engine.engineAppURL])
-                        }
-                        Button("Copy Path") {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(state.engine.engineAppURL.path, forType: .string)
-                        }
-                        Button("Restart Engine") {
-                            state.engine.perform({ state.engine.restart() }) { state.engineMessage = $0; state.refreshStatus() }
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
-                }
+                    .fixedSize(horizontal: false, vertical: true)
+                PermissionChecklist(detailed: true)
+                PermissionTroubleshooting()
             }
-            .padding(.horizontal, Space.page)
-            .padding(.vertical, Space.l)
-        }
-    }
-}
-
-private struct PermissionRow: View {
-    let title: String
-    let detail: String
-    let granted: Bool
-    let unknown: Bool
-    let url: URL
-
-    var body: some View {
-        Card(title: title, systemImage: granted ? "checkmark.shield.fill" : "exclamationmark.shield.fill") {
-            HStack(alignment: .top) {
-                Text(detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 20)
-                VStack(alignment: .trailing, spacing: Space.s) {
-                    Text(unknown ? "Engine not running" : (granted ? "Granted" : "Not granted"))
-                        .font(.callout.weight(.semibold))
-                        .foregroundStyle(granted ? Palette.sage : Palette.amber)
-                    if !granted {
-                        Button("Open System Settings") { NSWorkspace.shared.open(url) }
-                    }
-                }
-            }
+            .padding(Space.xl)
         }
     }
 }
@@ -293,7 +203,7 @@ struct DiagnosticsView: View {
         Form {
             Section("Versions") {
                 LabeledContent("Clicksmith", value: ClicksmithInfo.displayVersion)
-                LabeledContent("Engine", value: (state.status?.engineVersion ?? "—") + (state.engineVersionMismatch != nil ? " (restart to update)" : ""))
+                LabeledContent("Engine", value: (state.status?.engineVersion ?? "—") + (state.engineVersionMismatch != nil ? String(localized: " (restart to update)") : ""))
                 LabeledContent("macOS", value: ProcessInfo.processInfo.operatingSystemVersionString)
                 LabeledContent("Architecture", value: architecture)
             }
@@ -301,22 +211,22 @@ struct DiagnosticsView: View {
                 LabeledContent("State", value: state.healthTitle)
                 LabeledContent("Process ID", value: state.status.map { "\($0.pid)" } ?? "—")
                 LabeledContent("Started", value: relative(state.status?.startedAt))
-                LabeledContent("Started by wake recovery", value: state.status?.startedAfterWake == true ? "Yes" : "No")
+                LabeledContent("Started by wake recovery", value: yesNo(state.status?.startedAfterWake == true))
                 LabeledContent("Last sleep", value: relative(state.status?.lastSleep))
                 LabeledContent("Last wake", value: relative(state.status?.lastWake))
                 LabeledContent("Last fresh-process recovery", value: relative(state.status?.lastWakeRecovery))
                 LabeledContent("Last HID start", value: relative(state.status?.lastHIDStart))
                 LabeledContent("Last device enumeration", value: relative(state.status?.lastEnumeration))
-                LabeledContent("Button blocking active", value: state.status?.suppressionActive == true ? "Yes" : "No")
-                LabeledContent("Last error", value: state.status?.lastError ?? "None")
+                LabeledContent("Button blocking active", value: yesNo(state.status?.suppressionActive == true))
+                LabeledContent("Last error", value: state.status?.lastError.map(loc) ?? String(localized: "None"))
             }
             Section("Permissions") {
-                LabeledContent("Input Monitoring", value: state.status == nil ? "—" : (state.inputMonitoringGranted ? "Granted" : "Not granted"))
-                LabeledContent("Accessibility", value: state.status == nil ? "—" : (state.accessibilityGranted ? "Granted" : "Not granted"))
+                LabeledContent("Input Monitoring", value: state.status == nil ? "—" : granted(state.inputMonitoringGranted))
+                LabeledContent("Accessibility", value: state.status == nil ? "—" : granted(state.accessibilityGranted))
             }
             Section("Devices & mappings") {
                 ForEach(state.connectedDevices) { d in
-                    LabeledContent(d.name, value: "\(d.key.shortID) · \(transportName(d.transport))\((d.listening ?? false) ? " · read" : " · idle")")
+                    LabeledContent(d.name, value: "\(d.key.shortID) · \(transportName(d.transport)) · " + ((d.listening ?? false) ? String(localized: "read") : String(localized: "idle")))
                 }
                 LabeledContent("HID interfaces read", value: state.status?.listeningDevices.map { "\($0)" } ?? "—")
                 LabeledContent("Active mappings", value: "\(state.status?.activeMappings ?? 0)")
@@ -348,12 +258,13 @@ struct DiagnosticsView: View {
             }
         }
         .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-        .background(Palette.canvas)
     }
 
+    private func yesNo(_ value: Bool) -> String { value ? String(localized: "Yes") : String(localized: "No") }
+    private func granted(_ value: Bool) -> String { value ? String(localized: "Granted") : String(localized: "Not granted") }
+
     private var latencyText: String {
-        guard let avg = state.status?.latencyAvgMicros, let max = state.status?.latencyMaxMicros else { return "Press a mapped button" }
+        guard let avg = state.status?.latencyAvgMicros, let max = state.status?.latencyMaxMicros else { return String(localized: "Press a mapped button") }
         return String(format: "%.1f µs / %.1f µs", avg, max)
     }
 
@@ -393,7 +304,7 @@ struct AboutView: View {
             Spacer(minLength: 10)
             LogoImage(size: 128)
                 .shadow(color: .black.opacity(0.08), radius: 14, y: 6)
-            Text("Clicksmith").font(.system(size: 34, weight: .semibold))
+            Text("Clicksmith").font(.largeTitle.weight(.semibold))
             Text("Small clicks. A calmer workflow.").font(.title3).foregroundStyle(.secondary)
             Text("Version \(ClicksmithInfo.displayVersion)").foregroundStyle(.secondary)
             Divider().frame(width: 320)

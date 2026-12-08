@@ -4,19 +4,21 @@ import ClicksmithCore
 
 // MARK: - Shell
 
-/// Custom sidebar (four sections, Clicksmith accent) running under the transparent title bar.
+/// Standard Mac sidebar window: system sidebar material (Liquid Glass on macOS 26),
+/// collapsible sidebar, ⌘1–⌘3 from the View menu. Settings live in their own window.
 struct MainView: View {
     @ObservedObject private var state = AppState.shared
 
     var body: some View {
-        HStack(spacing: 0) {
+        NavigationSplitView {
             Sidebar()
-                .frame(width: 196)
-            Divider()
+                .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 260)
+        } detail: {
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(Palette.canvas)
         }
+        .navigationSplitViewStyle(.balanced)
     }
 
     @ViewBuilder private var detail: some View {
@@ -24,7 +26,6 @@ struct MainView: View {
         case .overview: OverviewView()
         case .buttons: ButtonsView()
         case .apps: AppsView()
-        case .settings: SettingsContainer()
         }
     }
 }
@@ -32,63 +33,29 @@ struct MainView: View {
 private struct Sidebar: View {
     @ObservedObject private var state = AppState.shared
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(Array(SidebarItem.allCases.enumerated()), id: \.element) { index, item in
-                SidebarRow(item: item, selected: state.selection == item,
-                           badge: item == .settings && state.missingPermissions > 0) { state.selection = item }
-                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
-            }
-            Spacer()
-            HStack(spacing: Space.s) {
-                LogoImage(size: 18)
-                Text("Clicksmith \(ClicksmithInfo.displayVersion)").font(.caption).foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, Space.s)
-        }
-        .padding(.horizontal, 10)
-        .padding(.top, 14)
-        .padding(.bottom, 14)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(Palette.sidebar.ignoresSafeArea())
+    private var selection: Binding<SidebarItem?> {
+        Binding(get: { state.selection }, set: { if let item = $0 { state.selection = item } })
     }
-}
-
-private struct SidebarRow: View {
-    let item: SidebarItem
-    let selected: Bool
-    var badge = false
-    let action: () -> Void
-    @Local private var hovering = false
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 9) {
-                Image(systemName: item.icon)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(selected ? Palette.copper : Palette.stone)
-                    .frame(width: 20)
-                Text(item.title)
-                    .font(.system(size: 13, weight: selected ? .semibold : .regular))
-                    .foregroundStyle(Color.primary)
-                Spacer()
-                if badge {
-                    Circle().fill(Palette.amber).frame(width: 7, height: 7)
-                        .accessibilityLabel("Needs attention")
-                }
+        List(selection: selection) {
+            ForEach(SidebarItem.allCases) { item in
+                Label(item.title, systemImage: item.icon)
+                    .badge(item == .overview ? state.missingPermissions : 0)
+                    .tag(item)
             }
-            .padding(.horizontal, Space.s)
-            .frame(height: 32)
-            .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(selected ? Palette.copper.opacity(0.14) : (hovering ? Palette.stone.opacity(0.08) : Color.clear))
-            )
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .accessibilityLabel(item.title)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .listStyle(.sidebar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Button { state.openSettings(state.missingPermissions > 0 ? .permissions : .general) } label: {
+                StatusPill(state: state.healthVisual, text: state.healthTitle)
+            }
+            .buttonStyle(.plain)
+            .help("\(state.healthDetail). Click to open Settings.")
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Space.l)
+            .padding(.vertical, Space.m)
+        }
     }
 }
 
@@ -150,44 +117,19 @@ struct OverviewView: View {
     private var setupCard: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(spacing: Space.s) {
-                Image(systemName: "checklist").foregroundStyle(Palette.amber)
+                Image(systemName: "checklist").foregroundStyle(Palette.amber).accessibilityHidden(true)
                 Text("Finish setup").font(.headline)
-                Spacer()
-                Button("Restart Engine") { restartEngine() }
-                    .help("Restart after granting permissions")
             }
-            permissionRow("Input Monitoring", detail: "Lets Clicksmith see which mouse button you press.",
-                          granted: state.inputMonitoringGranted, url: SystemSettingsLink.inputMonitoring)
-            Divider()
-            permissionRow("Accessibility", detail: "Lets Clicksmith send the action you assign.",
-                          granted: state.accessibilityGranted, url: SystemSettingsLink.accessibility)
-            Text("After an update macOS can ask again: remove the old “Clicksmith Engine” entry, add it again, then restart the engine.")
-                .font(.caption)
+            Text("Switch on “Clicksmith Engine” in both lists. Clicksmith notices when you come back and restarts the engine for you.")
+                .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            PermissionChecklist()
+            PermissionTroubleshooting()
         }
         .padding(18)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.amber.opacity(0.07)))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.amber.opacity(0.22)))
-    }
-
-    private func permissionRow(_ title: String, detail: String, granted: Bool, url: URL) -> some View {
-        HStack(spacing: Space.m) {
-            Image(systemName: granted ? "checkmark.circle.fill" : "circle.dashed")
-                .font(.system(size: 16))
-                .foregroundStyle(granted ? Palette.sage : Palette.amber)
-                .frame(width: 18)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.body.weight(.medium))
-                Text(detail).font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            if granted {
-                Text("Granted").font(.callout).foregroundStyle(Palette.sage)
-            } else {
-                Button("Open Settings") { NSWorkspace.shared.open(url) }
-            }
-        }
     }
 
     // MARK: Cards
@@ -198,7 +140,7 @@ struct OverviewView: View {
         Card(title: "Your buttons", systemImage: "computermouse") {
             if state.config.mappings.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Nothing forged yet.").font(.title3.weight(.semibold))
+                    Text("No buttons mapped yet.").font(.title3.weight(.semibold))
                     Text("Map a mouse button to a shortcut, media key, app or text snippet.")
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -214,9 +156,9 @@ struct OverviewView: View {
             Spacer(minLength: 0)
             HStack {
                 Button { showNewMapping = true } label: { Label("New Mapping", systemImage: "plus") }
-                    .buttonStyle(.borderedProminent)
+                    .prominentButtonStyle()
                     .disabled(!canMap)
-                    .help(canMap ? "Map another mouse button" : "Finish setup first")
+                    .help(canMap ? String(localized: "Map another mouse button") : String(localized: "Finish setup first"))
                 Spacer()
                 if !state.config.mappings.isEmpty {
                     Button("Open Buttons") { state.selection = .buttons }.buttonStyle(.accentLink)
@@ -229,17 +171,19 @@ struct OverviewView: View {
     private var profilesCard: some View {
         Card(title: "Profiles", systemImage: "square.stack.3d.up") {
             VStack(alignment: .leading, spacing: Space.m) {
-                profileRow(icon: Image(systemName: "globe"), isSymbol: true, name: "Default", detail: "All other apps",
+                profileRow(icon: Image(systemName: "globe"), isSymbol: true,
+                           name: String(localized: "Default"), detail: String(localized: "All other apps"),
                            active: state.lastUsedApp != nil && state.lastUsedApp?.profile == nil)
                 ForEach(state.appProfiles) { p in
                     profileRow(icon: Image(nsImage: AppIcons.appIcon(bundleID: p.id)), isSymbol: false, name: p.name,
-                               detail: p.overrideCount == 1 ? "1 button changed" : "\(p.overrideCount) buttons changed",
+                               detail: p.overrideCount == 1 ? String(localized: "1 button changed")
+                                   : String(localized: "\(p.overrideCount.formatted()) buttons changed"),
                                active: state.lastUsedApp?.bundleID == p.id)
                 }
             }
             Spacer(minLength: 0)
             HStack(alignment: .firstTextBaseline) {
-                Button(state.appProfiles.isEmpty ? "Set up an app" : "Manage apps") { state.selection = .apps }
+                Button(state.appProfiles.isEmpty ? String(localized: "Set up an app") : String(localized: "Manage apps")) { state.selection = .apps }
                     .buttonStyle(.accentLink)
                 Spacer()
                 if let last = state.lastUsedApp {
@@ -280,11 +224,13 @@ struct OverviewView: View {
                         HStack(alignment: .top, spacing: Space.xl) {
                             metric(miceCount(state.listeningNames.count), label: "Listening")
                             metric(duration(since: state.status?.startedAt), label: "Uptime")
-                            metric(state.status?.lastWakeRecovery == nil ? "Ready" : "Recovered", label: "After sleep")
+                            metric(state.status?.lastWakeRecovery == nil ? String(localized: "Ready") : String(localized: "Recovered"),
+                                   label: "After sleep")
                         }
                         Text(engineCaption).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     } else {
-                        Text(state.config.settings.engineEnabled ? "The engine isn't running." : "The engine is switched off.")
+                        Text(state.config.settings.engineEnabled ? String(localized: "The engine isn't running.")
+                                                                 : String(localized: "The engine is switched off."))
                             .foregroundStyle(Palette.clay)
                     }
                 }
@@ -294,7 +240,7 @@ struct OverviewView: View {
                 if state.engineRunning {
                     Button("Restart Engine") { restartEngine() }
                 } else {
-                    Button("Start Engine") { startEngine() }.buttonStyle(.borderedProminent)
+                    Button("Start Engine") { startEngine() }.prominentButtonStyle()
                 }
                 Button("Diagnostics") { state.openSettings(.diagnostics) }.buttonStyle(.accentLink)
             }
@@ -302,13 +248,13 @@ struct OverviewView: View {
     }
 
     private var engineCaption: String {
-        if !state.inputMonitoringGranted { return "Waiting for Input Monitoring permission" }
+        if !state.inputMonitoringGranted { return String(localized: "Waiting for Input Monitoring permission") }
         let names = state.listeningNames
-        if names.isEmpty { return "Waiting for a mouse" }
+        if names.isEmpty { return String(localized: "Waiting for a mouse") }
         return names.joined(separator: " · ")
     }
 
-    private func metric(_ value: String, label: String) -> some View {
+    private func metric(_ value: String, label: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value).font(.callout.weight(.semibold)).monospacedDigit()
             Text(label).font(.caption2).foregroundStyle(.secondary)
@@ -323,7 +269,7 @@ struct OverviewView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Mice appear once Input Monitoring is allowed.").foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button("Open Settings") { NSWorkspace.shared.open(SystemSettingsLink.inputMonitoring) }
+                    Button("Open System Settings") { PermissionFlow.shared.open(.inputMonitoring) }
                         .buttonStyle(.accentLink)
                 }
             } else if state.connectedMice.isEmpty {
@@ -350,7 +296,8 @@ struct OverviewView: View {
             }
             Spacer(minLength: 0)
             if state.hiddenBuiltInCount > 0 {
-                Button("\(state.hiddenBuiltInCount) built-in device\(state.hiddenBuiltInCount == 1 ? "" : "s") hidden · Show") {
+                Button(state.hiddenBuiltInCount == 1 ? String(localized: "1 built-in device hidden · Show")
+                       : String(localized: "\(state.hiddenBuiltInCount.formatted()) built-in devices hidden · Show")) {
                     state.update { $0.settings.showBuiltInDevices = true }
                 }
                 .buttonStyle(.accentLink)
@@ -370,13 +317,13 @@ struct OverviewView: View {
             Banner(kind: .info, text: "The engine is still version \(v). Restart it to use Clicksmith \(ClicksmithInfo.displayVersion).",
                    actionTitle: "Restart") { restartEngine() }
         }
-        if let e = state.configLoadError { Banner(kind: .error, text: e) }
-        if let e = state.saveError { Banner(kind: .error, text: e) }
+        if let e = state.configLoadError { Banner(kind: .error, verbatim: e) }
+        if let e = state.saveError { Banner(kind: .error, verbatim: e) }
         // Permission problems are shown once, in the setup card above.
         if state.missingPermissions == 0, let e = state.status?.lastError {
-            Banner(kind: .warning, text: e, actionTitle: "Diagnostics") { state.openSettings(.diagnostics) }
+            Banner(kind: .warning, verbatim: e, actionTitle: "Diagnostics") { state.openSettings(.diagnostics) }
         }
-        if let m = state.engineMessage { Banner(kind: .error, text: m) }
+        if let m = state.engineMessage { Banner(kind: .error, verbatim: loc(m)) }
     }
 
     private func restartEngine() {

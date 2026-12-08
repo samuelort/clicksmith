@@ -36,6 +36,8 @@ jobs:
         run: swift format lint --recursive Sources/ClicksmithCore Sources/ClicksmithEngine Tests
       - name: Release manifest is current
         run: shasum -a 256 -c --quiet MANIFEST.sha256
+      - name: Every UI string has a Swedish translation
+        run: python3 scripts/check-localization.py
       - name: Install dmgbuild
         run: pip3 install --user --break-system-packages "dmgbuild==1.6.7" || pip3 install --user "dmgbuild==1.6.7"
       - name: Package universal app and DMG (ad-hoc)
@@ -53,6 +55,15 @@ jobs:
             [[ "$archs" == *arm64* && "$archs" == *x86_64* ]] || { echo "::error::$bin is not universal"; exit 1; }
           done
           ! grep -q "dmgbuild not found" build/dmg.log || { echo "::error::DMG was built without the styled layout"; exit 1; }
+      - name: Check translations and the macOS 26 icon are in the app
+        run: |
+          res="build/Clicksmith.app/Contents/Resources"
+          ls "$res"
+          for f in en.lproj/Localizable.strings sv.lproj/Localizable.strings Assets.car AppIcon.icns; do
+            [ -f "$res/$f" ] || { echo "::error::$f is missing from the app"; grep -A3 -i "actool\|icon" "$HOME/Library/Logs/Clicksmith-build.log" | tail -40; exit 1; }
+          done
+          plutil -lint "$res/sv.lproj/Localizable.strings"
+          xcrun assetutil --info "$res/Assets.car" | grep -E '"(Name|RenditionName|Idiom|Platform)"' | sort | uniq -c | head -20
       - uses: actions/upload-artifact@v4
         with:
           name: Clicksmith-macOS-dmg-adhoc

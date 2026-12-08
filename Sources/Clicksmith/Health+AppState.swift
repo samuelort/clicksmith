@@ -30,11 +30,11 @@ extension AppState {
 
     var healthTitle: String {
         switch health {
-        case .ready: return "Active"
-        case .paused(let emergency): return emergency ? "Emergency pause" : "Paused"
-        case .needsSetup: return "Setup needed"
-        case .noMouse: return "No mouse"
-        case .stopped: return config.settings.engineEnabled ? "Engine stopped" : "Engine off"
+        case .ready: return String(localized: "Active")
+        case .paused(let emergency): return emergency ? String(localized: "Emergency pause") : String(localized: "Paused")
+        case .needsSetup: return String(localized: "Setup needed")
+        case .noMouse: return String(localized: "No mouse")
+        case .stopped: return config.settings.engineEnabled ? String(localized: "Engine stopped") : String(localized: "Engine off")
         }
     }
 
@@ -42,11 +42,14 @@ extension AppState {
         switch health {
         case .ready:
             let n = config.mappings.filter(\.enabled).count
-            return n == 1 ? "1 button active" : "\(n) buttons active"
-        case .paused(let emergency): return emergency ? "Press Resume to continue" : "Mappings are paused"
-        case .needsSetup(let missing): return missing == 1 ? "1 permission missing" : "\(missing) permissions missing"
-        case .noMouse: return "Connect a mouse to start"
-        case .stopped: return "Start the engine to use your buttons"
+            return n == 1 ? String(localized: "1 button active") : String(localized: "\(n.formatted()) buttons active")
+        case .paused(let emergency):
+            return emergency ? String(localized: "Press Resume to continue") : String(localized: "Mappings are paused")
+        case .needsSetup(let missing):
+            return missing == 1 ? String(localized: "1 permission missing")
+                                : String(localized: "\(missing.formatted()) permissions missing")
+        case .noMouse: return String(localized: "Connect a mouse to start")
+        case .stopped: return String(localized: "Start the engine to use your buttons")
         }
     }
 }
