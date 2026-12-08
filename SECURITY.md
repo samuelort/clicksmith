@@ -11,19 +11,14 @@ Clicksmith is local-only and has no networking or telemetry subsystem.
 - Blocking left/right click is off by default. When allowed, the ⌃⌥⌘⎋ emergency pause is forced on.
 - Button blocking disappears if the engine stops or crashes.
 - Configuration and IPC files are read only if they are regular files owned by you and not writable by others; the settings folder is 0700, files are 0600.
-- The installer verifies every source file against `MANIFEST.sha256` and rejects extra files before building.
+- The source installer checks every file against `MANIFEST.sha256` and rejects extra files before building. This catches accidental or partial changes; it is not a signature, because the manifest ships in the same repository.
 
 ## Known limits
 
 - A program already running as you can edit your files, including Clicksmith's configuration. It still cannot trigger actions without a button press or lock you out.
 - Text snippets are stored unencrypted. Don't store passwords in them.
-- Local builds are ad-hoc signed, so macOS asks for permissions again after a rebuild. Developer ID signing fixes this for releases.
+- Ad-hoc signed builds (local builds, and releases made before Developer ID signing is set up) make macOS ask for permissions again after each update. Developer ID signed releases keep them.
 - The manifest detects changed or extra files in a source download; it does not replace downloading from a trusted place.
-
-## Reporting a vulnerability
-
-Please use GitHub's private Security Advisory flow rather than a public issue.
-
 
 ## Safe use and limitations
 

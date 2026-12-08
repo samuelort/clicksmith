@@ -200,20 +200,6 @@ final class AppState: ObservableObject {
         if installed != engineInstalled { engineInstalled = installed }
     }
 
-    var visualState: EngineVisualState {
-        guard engineRunning else { return .stopped }
-        if config.settings.paused || (status?.emergencyPaused ?? false) { return .paused }
-        return .active
-    }
-
-    var statusText: String {
-        switch visualState {
-        case .active: return "Forging clicks"
-        case .paused: return (status?.emergencyPaused ?? false) ? "Emergency pause" : "Paused"
-        case .stopped: return config.settings.engineEnabled ? "Engine not running" : "Engine off"
-        }
-    }
-
     /// The running engine is from another version (e.g. after an update without restart).
     var engineVersionMismatch: String? {
         guard engineRunning, let v = status?.engineVersion, v != ClicksmithInfo.version else { return nil }

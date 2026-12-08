@@ -13,7 +13,7 @@ source scripts/lib/ui.sh
 source scripts/lib/build-steps.sh
 
 UI_TOTAL=$CS_BUILD_STEPS
-ui_log_header "build $CS_VERSION"
-UI_ANIM=0 ui_banner "Build $CS_VERSION · log: ${UI_LOG/#$HOME/~}"
+ui_log_header "build $CS_FULL_VERSION"
+UI_ANIM=0 ui_banner "Build $CS_DISPLAY_VERSION · log: ${UI_LOG/#$HOME/~}"
 cs_build_all
 ui_finale "Built $CS_APP"

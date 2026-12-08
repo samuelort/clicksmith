@@ -39,8 +39,8 @@ cs_restart_engine() {
 cs_launch() { open "$DEST" || return 1; sleep 1; }
 
 UI_TOTAL=$((CS_BUILD_STEPS + 5))
-ui_log_header "install $CS_VERSION"
-ui_banner "Installer $CS_VERSION · log: ${UI_LOG/#$HOME/~}"
+ui_log_header "install $CS_FULL_VERSION"
+ui_banner "Installer $CS_DISPLAY_VERSION · log: ${UI_LOG/#$HOME/~}"
 
 if [ "$DEV" = 1 ]; then
   UI_I=$((UI_I + 1))
@@ -56,7 +56,7 @@ ui_step "Waking up the engine"          cs_restart_engine
 ui_note "$(cat "$UI_TMP/engine.txt" 2>/dev/null)"
 ui_step "Opening Clicksmith"            cs_launch
 
-ui_finale "Clicksmith $CS_VERSION is forged and installed"
+ui_finale "Clicksmith $CS_DISPLAY_VERSION is installed"
 ui_box "Next steps" \
   "1. First run: follow the welcome window." \
   "   Already set up: click the mouse icon in the menu bar" \
