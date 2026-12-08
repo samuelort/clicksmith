@@ -64,7 +64,15 @@ jobs:
       - name: Make the DMG
         env:
           SIGN_IDENTITY: ${{ env.HAS_CERT == 'true' && secrets.MACOS_SIGN_IDENTITY || '-' }}
-        run: ./scripts/make-dmg.sh
+        run: |
+          set -o pipefail
+          ./scripts/make-dmg.sh 2>&1 | tee build/dmg.log
+          ! grep -q "dmgbuild not found" build/dmg.log || { echo "::error::DMG was built without the styled layout"; exit 1; }
+          for bin in "build/Clicksmith.app/Contents/MacOS/Clicksmith" \
+                     "build/Clicksmith.app/Contents/Library/LoginItems/Clicksmith Engine.app/Contents/MacOS/ClicksmithEngine"; do
+            archs="$(lipo -archs "$bin")"; echo "$bin: $archs"
+            [[ "$archs" == *arm64* && "$archs" == *x86_64* ]] || { echo "::error::$bin is not universal"; exit 1; }
+          done
 
       - name: Notarize and staple
         if: env.HAS_CERT == 'true' && env.HAS_NOTARY == 'true'
