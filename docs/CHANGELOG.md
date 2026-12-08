@@ -12,6 +12,11 @@ Hardening of the engine and the tests.
 - **Typing text no longer allocates per chunk** on the input path.
 - **Tests.** New XCTest suites for press dispatch, real 1.0 and 2.0 configuration files, IPC files and file trust, malformed HID reports and configs (fuzzing), and the input thread. CI now fails on compiler warnings in the core and engine, reports test coverage, and runs swift-format as a report-only lint.
 
+## 2.0.0-rc.3
+
+- The disk image now opens in the designed install window. RC 2's release build could not find the DMG tool and fell back to a plain window.
+- Release and CI builds fail if the DMG is plain or the app isn't universal.
+
 ## 2.0.0-rc.2
 
 Second release candidate: the first one you can download and install without building it yourself.

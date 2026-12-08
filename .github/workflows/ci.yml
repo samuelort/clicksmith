@@ -42,8 +42,17 @@ jobs:
         env:
           UNIVERSAL: "1"
         run: |
+          set -o pipefail
           ./scripts/build-app.sh --no-anim
-          ./scripts/make-dmg.sh
+          ./scripts/make-dmg.sh 2>&1 | tee build/dmg.log
+      - name: Check the app is universal and the DMG is styled
+        run: |
+          for bin in "build/Clicksmith.app/Contents/MacOS/Clicksmith" \
+                     "build/Clicksmith.app/Contents/Library/LoginItems/Clicksmith Engine.app/Contents/MacOS/ClicksmithEngine"; do
+            archs="$(lipo -archs "$bin")"; echo "$bin: $archs"
+            [[ "$archs" == *arm64* && "$archs" == *x86_64* ]] || { echo "::error::$bin is not universal"; exit 1; }
+          done
+          ! grep -q "dmgbuild not found" build/dmg.log || { echo "::error::DMG was built without the styled layout"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: Clicksmith-macOS-dmg-adhoc
