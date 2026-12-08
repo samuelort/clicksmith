@@ -30,7 +30,7 @@ extension AppState {
 
     var healthTitle: String {
         switch health {
-        case .ready: return "Forging clicks"
+        case .ready: return "Active"
         case .paused(let emergency): return emergency ? "Emergency pause" : "Paused"
         case .needsSetup: return "Setup needed"
         case .noMouse: return "No mouse"

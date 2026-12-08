@@ -1,9 +1,27 @@
 # shellcheck shell=bash
 # Build steps shared by build-app.sh and install.sh. Run from the repository root.
 
-CS_VERSION="2.0.0"
-CS_BUILD="${BUILD_NUMBER:-20}"
+# VERSION holds the full version, e.g. 2.0.0 or 2.0.0-rc.2. It is the only place it is set.
+CS_FULL_VERSION="$(tr -d ' \n' < VERSION)"
+CS_VERSION="${CS_FULL_VERSION%%-*}"                 # 2.0.0 (what macOS calls the short version)
+cs__display_version() {
+  local mm pre n
+  mm="$(echo "$CS_VERSION" | cut -d. -f1-2)"
+  pre="${CS_FULL_VERSION#"$CS_VERSION"}"; pre="${pre#-}"
+  n="${pre##*.}"
+  case "$pre" in
+    "") echo "$mm" ;;
+    rc.*) echo "$mm RC $n" ;;
+    beta.*) echo "$mm Beta $n" ;;
+    *) echo "$mm $pre" ;;
+  esac
+}
+CS_DISPLAY_VERSION="$(cs__display_version)"         # 2.0 RC 2
+CS_BUILD="${BUILD_NUMBER:-$(git rev-list --count HEAD 2>/dev/null || echo 1)}"
 CS_SIGN="${SIGN_IDENTITY:--}"
+# UNIVERSAL=1 builds for Apple silicon and Intel (needs Xcode, used for releases).
+CS_ARCH_FLAGS=()
+[ "${UNIVERSAL:-0}" = 1 ] && CS_ARCH_FLAGS=(--arch arm64 --arch x86_64)
 CS_APP="build/Clicksmith.app"
 CS_ENGINE="$CS_APP/Contents/Library/LoginItems/Clicksmith Engine.app"
 
@@ -12,12 +30,12 @@ CS_ENGINE="$CS_APP/Contents/Library/LoginItems/Clicksmith Engine.app"
 cs_verify_source() {
   [ -f MANIFEST.sha256 ] || { echo "MANIFEST.sha256 is missing — this isn't a release package."; return 1; }
   if ! shasum -a 256 -c --quiet MANIFEST.sha256; then
-    echo "Some files differ from the Clicksmith $CS_VERSION release (listed above)."
+    echo "Some files differ from the Clicksmith $CS_FULL_VERSION release (listed above)."
     echo "Unzip a fresh copy of the release, or run with --dev if you changed the code yourself."
     return 1
   fi
   awk '{ sub(/^[0-9a-f]+  /, ""); print }' MANIFEST.sha256 | sort > "$UI_TMP/manifest.txt"
-  find Sources Tests scripts Package.swift Resources -type f ! -name .DS_Store | sort > "$UI_TMP/files.txt"
+  find Sources Tests scripts Package.swift Resources VERSION -type f ! -name .DS_Store | sort > "$UI_TMP/files.txt"
   local extra
   extra="$(comm -13 "$UI_TMP/manifest.txt" "$UI_TMP/files.txt")"
   if [ -n "$extra" ]; then
@@ -26,7 +44,7 @@ cs_verify_source() {
     echo "Unzip a fresh copy of the release, or run with --dev if you added them yourself."
     return 1
   fi
-  echo "All $(wc -l < "$UI_TMP/manifest.txt" | tr -d ' ') files match the $CS_VERSION release"
+  echo "All $(wc -l < "$UI_TMP/manifest.txt" | tr -d ' ') files match the $CS_FULL_VERSION release"
 }
 
 cs_check_toolchain() {
@@ -34,11 +52,12 @@ cs_check_toolchain() {
   swift --version || return 1
 }
 
-cs_compile_tests()  { swift build -c release --product ClicksmithSelfTest || return 1; }
-cs_compile_engine() { swift build -c release --product ClicksmithEngine || return 1; }
-cs_compile_app()    { swift build -c release --product Clicksmith || return 1; }
+cs__swift_build() { swift build -c release ${CS_ARCH_FLAGS[@]+"${CS_ARCH_FLAGS[@]}"} "$@"; }
+cs_compile_tests()  { cs__swift_build --product ClicksmithSelfTest || return 1; }
+cs_compile_engine() { cs__swift_build --product ClicksmithEngine || return 1; }
+cs_compile_app()    { cs__swift_build --product Clicksmith || return 1; }
 
-cs_bin() { swift build -c release --show-bin-path; }
+cs_bin() { cs__swift_build --show-bin-path; }
 
 cs_selftest() {
   local bin; bin="$(cs_bin)" || return 1
@@ -58,6 +77,9 @@ cs_assemble() {
   cs__plist "app.clicksmith.Clicksmith" "Clicksmith" "Clicksmith" > "$CS_APP/Contents/Info.plist"
   cs__plist "app.clicksmith.engine" "Clicksmith Engine" "ClicksmithEngine" > "$CS_ENGINE/Contents/Info.plist"
   plutil -lint "$CS_APP/Contents/Info.plist" "$CS_ENGINE/Contents/Info.plist" || return 1
+  if [ "${UNIVERSAL:-0}" = 1 ]; then
+    lipo -info "$CS_APP/Contents/MacOS/Clicksmith" "$CS_ENGINE/Contents/MacOS/ClicksmithEngine" || return 1
+  fi
 }
 
 cs__plist() {
@@ -72,6 +94,7 @@ cat <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$CS_VERSION</string>
   <key>CFBundleVersion</key><string>$CS_BUILD</string>
+  <key>ClicksmithDisplayVersion</key><string>$CS_DISPLAY_VERSION</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>

@@ -1,19 +1,34 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["windows/**"]
+  pull_request:
+    paths-ignore: ["windows/**"]
 jobs:
   macos:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Build
         run: swift build -c release
       - name: Core self-test
         run: '"$(swift build -c release --show-bin-path)/ClicksmithSelfTest"'
       - name: XCTest
         run: swift test
-      - name: Package app
-        run: ./scripts/build-app.sh --no-anim
+      - name: Release manifest is current
+        run: shasum -a 256 -c --quiet MANIFEST.sha256
+      - name: Install dmgbuild
+        run: pip3 install --user --break-system-packages "dmgbuild==1.6.7" || pip3 install --user "dmgbuild==1.6.7"
+      - name: Package universal app and DMG (ad-hoc)
+        env:
+          UNIVERSAL: "1"
+        run: |
+          ./scripts/build-app.sh --no-anim
+          ./scripts/make-dmg.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: Clicksmith-macOS-adhoc
-          path: build/Clicksmith.app
+          name: Clicksmith-macOS-dmg-adhoc
+          path: build/Clicksmith-*.dmg

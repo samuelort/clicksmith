@@ -56,7 +56,17 @@ Engine state, wake recovery, permissions and the devices being read are all visi
 
 ## Install
 
-Requirements: macOS 13 or newer and Apple's Command Line Tools (`xcode-select --install`).
+Requirements: macOS 13 or newer, on Apple silicon or Intel.
+
+1. Download the latest **Clicksmith-….dmg** from [Releases](https://github.com/samuelort/clicksmith/releases).
+2. Open it and drag **Clicksmith** onto **Applications**.
+3. Open Clicksmith from Applications. A short guide starts the engine and walks you through the two permissions, *Input Monitoring* and *Accessibility*, for **Clicksmith Engine**.
+
+If macOS says it can't verify a build that isn't notarized yet, open *System Settings › Privacy & Security*, scroll down and click **Open Anyway**.
+
+### Build from source
+
+Needs Apple's Command Line Tools (`xcode-select --install`).
 
 ```bash
 git clone https://github.com/samuelort/clicksmith.git
@@ -64,7 +74,7 @@ cd clicksmith
 ./scripts/install.sh
 ```
 
-The installer checks every file against the release manifest, builds, runs the 94 core self-tests, installs to `/Applications` and opens Clicksmith. Then follow **Finish setup** in the app: allow **Clicksmith Engine** under *System Settings › Privacy & Security › Input Monitoring* and *Accessibility*, and press **Restart Engine**.
+The installer checks every file against the release manifest, builds, runs the 96 core self-tests, installs to `/Applications` and opens Clicksmith.
 
 Health check:
 
@@ -100,7 +110,7 @@ Please include your Mac model, macOS version, mouse model and connection, the bu
 ## Roadmap
 
 - 2.0 final after release-candidate feedback
-- Developer ID signing and a notarized drag-to-install DMG
+- Developer ID signing and Apple notarization for every release
 - Windows version as a native sibling with the same design
 
 MIT License.

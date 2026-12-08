@@ -17,7 +17,7 @@ source scripts/lib/build-steps.sh
 
 SIGN_IDENTITY="$SIGN_IDENTITY" ./scripts/build-app.sh --no-anim
 ./scripts/make-dmg.sh
-DMG="build/Clicksmith-$CS_VERSION.dmg"
+DMG="build/Clicksmith-$CS_FULL_VERSION.dmg"
 
 echo "==> Notarizing (this can take a few minutes)"
 xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait

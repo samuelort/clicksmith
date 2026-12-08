@@ -176,9 +176,15 @@ public enum IPCFiles {
 }
 
 public enum ClicksmithInfo {
-    public static let version = "2.0.0"
-    /// Shown in the UI.
-    public static let displayVersion = "2.0 RC 1"
+    /// The single source is the VERSION file at the repository root. The build script writes it
+    /// into each bundle's Info.plist; unbundled tools (the self-test) fall back to "dev".
+    public static let version: String = info("CFBundleShortVersionString") ?? "dev"
+    /// Shown in the UI, e.g. "2.0 RC 2".
+    public static let displayVersion: String = info("ClicksmithDisplayVersion") ?? version
+    private static func info(_ key: String) -> String? {
+        guard let v = Bundle.main.object(forInfoDictionaryKey: key) as? String, !v.isEmpty else { return nil }
+        return v
+    }
     public static let engineLabel = "app.clicksmith.engine"
     public static let legacyRivalLabel = "se.samuel.rival3-dpi"
 
