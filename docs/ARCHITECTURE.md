@@ -40,6 +40,14 @@ All pointing devices can be enumerated for the UI. Input report callbacks are at
 2. default action
 3. no action
 
+## Engine lifecycle (2.1)
+
+The build script bundles `Contents/Library/LaunchAgents/app.clicksmith.engine.plist` (`BundleProgram` points at the engine inside the app, `KeepAlive`, `RunAtLoad`). With "Start at login" on, `EngineController` registers it through `SMAppService.agent(plistName:)`; macOS lists the engine in Login Items and may ask the user to approve it there. If registration fails, it falls back to writing the same job into `~/Library/LaunchAgents` and remembers that in user defaults. With "Start at login" off, a session-only plist in Application Support is bootstrapped with `launchctl`. Restart is `launchctl kickstart -k` in every case. Because the bundled plist can't name a per-user log path, the engine points its own stderr at `~/Library/Logs/Clicksmith-engine.log`.
+
+## Concurrency checking
+
+ClicksmithCore and ClicksmithEngine build with `-strict-concurrency=complete`, and CI treats warnings as errors. `Engine` is `@MainActor`; `InputService`, `InputThread`, `StatusWriter` and `EmergencyHotKey` are `@unchecked Sendable` because each is confined to one thread or queue by construction, as their doc comments say.
+
 ## Wake recovery
 
 Rather than attempting to repair a potentially stale HID stack after sleep, the engine records wake state, waits for the configurable delay, removes suppression and exits. `launchd` KeepAlive starts a fresh process, which creates a new `IOHIDManager` and explicitly enumerates devices.

@@ -77,9 +77,32 @@ cs_assemble() {
   cs__plist "app.clicksmith.Clicksmith" "Clicksmith" "Clicksmith" > "$CS_APP/Contents/Info.plist"
   cs__plist "app.clicksmith.engine" "Clicksmith Engine" "ClicksmithEngine" > "$CS_ENGINE/Contents/Info.plist"
   plutil -lint "$CS_APP/Contents/Info.plist" "$CS_ENGINE/Contents/Info.plist" || return 1
+  cs__engine_agent || return 1
   if [ "${UNIVERSAL:-0}" = 1 ]; then
     lipo -info "$CS_APP/Contents/MacOS/Clicksmith" "$CS_ENGINE/Contents/MacOS/ClicksmithEngine" || return 1
   fi
+}
+
+# 2.1: launch agent for SMAppService.agent(plistName:), bundled inside the app so the engine
+# appears by name in Login Items and follows the app when it moves. The engine writes its own log.
+cs__engine_agent() {
+  local dir="$CS_APP/Contents/Library/LaunchAgents"
+  mkdir -p "$dir" || return 1
+  cat > "$dir/app.clicksmith.engine.plist" <<AGENT
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>app.clicksmith.engine</string>
+  <key>BundleProgram</key><string>Contents/Library/LoginItems/Clicksmith Engine.app/Contents/MacOS/ClicksmithEngine</string>
+  <key>AssociatedBundleIdentifiers</key><array><string>app.clicksmith.Clicksmith</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>3</integer>
+  <key>ProcessType</key><string>Interactive</string>
+  <key>LimitLoadToSessionType</key><string>Aqua</string>
+</dict></plist>
+AGENT
+  plutil -lint "$dir/app.clicksmith.engine.plist" || return 1
 }
 
 cs__plist() {

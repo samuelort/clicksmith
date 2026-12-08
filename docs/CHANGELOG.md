@@ -9,6 +9,8 @@ Hardening of the engine and the tests.
 
 - **Clicks no longer wait for anything else.** Mouse input, button actions and the button-blocking event tap run on their own high-priority thread instead of the main thread, so a busy moment in the engine (a file write, an app switch, a notification) can't lag a click.
 - **Fast repeated presses all count.** The repeat guard for new setups is 50 ms instead of 250 ms, so pressing Volume Up three times quickly raises the volume three times. Existing setups keep their value; change it in Settings › Behaviour.
+- **The engine is a proper login item.** "Start at login" now registers the engine with macOS (SMAppService), so it appears by name in System Settings › General › Login Items and keeps working when the app is moved. Existing installs move over automatically; if macOS refuses (some ad-hoc signed builds), Clicksmith falls back to the 2.0 launch agent. The engine now writes its own log file.
+- **Swift 6 concurrency checks.** The core and the engine compile under Swift 6's complete data-race checking; the engine coordinator is main-actor isolated and everything on the input path is confined to the input thread.
 - **Typing text no longer allocates per chunk** on the input path.
 - **Tests.** New XCTest suites for press dispatch, real 1.0 and 2.0 configuration files, IPC files and file trust, malformed HID reports and configs (fuzzing), and the input thread. CI now fails on compiler warnings in the core and engine, reports test coverage, and runs swift-format as a report-only lint.
 

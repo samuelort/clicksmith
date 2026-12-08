@@ -7,7 +7,8 @@ import Foundation
 /// status writes, so any stall there delayed clicks (and a long one made macOS disable the tap).
 /// Now the main thread only handles configuration and status; it hands work to this thread
 /// with `async`, and this thread never waits on the main thread.
-final class InputThread {
+/// Sendable because its only mutable state is set once, before `start()` returns.
+final class InputThread: @unchecked Sendable {
     private var thread: Thread?
     private var runLoop: CFRunLoop?
     private let ready = DispatchSemaphore(value: 0)

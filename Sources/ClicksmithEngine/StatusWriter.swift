@@ -1,8 +1,8 @@
 import Foundation
 import ClicksmithCore
 
-/// Coalesced, off-main-thread status file writer.
-final class StatusWriter {
+/// Coalesced, off-main-thread status file writer. All state is confined to its serial queue.
+final class StatusWriter: @unchecked Sendable {
     private let queue = DispatchQueue(label: "app.clicksmith.engine.status", qos: .utility)
     private var pending: EngineStatus?
     private var scheduled = false

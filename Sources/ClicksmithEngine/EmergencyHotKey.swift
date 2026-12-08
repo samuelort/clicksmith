@@ -3,10 +3,11 @@ import Foundation
 
 /// ⌃⌥⌘⎋ pauses every mapping and removes the suppression tap.
 /// Uses a registered hot key, so the engine never sees any other keystrokes.
-final class EmergencyHotKey {
+/// Main thread only: Carbon delivers the event on the main run loop.
+final class EmergencyHotKey: @unchecked Sendable {
     private var ref: EventHotKeyRef?
     private var handler: EventHandlerRef?
-    var onPress: (() -> Void)?
+    var onPress: (@MainActor @Sendable () -> Void)?
 
     func register() {
         guard ref == nil else { return }
@@ -15,7 +16,7 @@ final class EmergencyHotKey {
             InstallEventHandler(GetApplicationEventTarget(), { _, _, userData in
                 guard let userData else { return OSStatus(noErr) }
                 let me = Unmanaged<EmergencyHotKey>.fromOpaque(userData).takeUnretainedValue()
-                DispatchQueue.main.async { me.onPress?() }
+                onMain { me.onPress?() }
                 return OSStatus(noErr)
             }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), &handler)
         }

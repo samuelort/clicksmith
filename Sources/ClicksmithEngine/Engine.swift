@@ -10,6 +10,7 @@ import ClicksmithCore
 /// devices, press dispatch and the suppression tap on a dedicated `InputThread`; this class
 /// sends it an `InputContext` whenever something relevant changes and receives snapshots
 /// back for the status file.
+@MainActor
 final class Engine: NSObject {
     private let inputThread = InputThread()
     private var input: InputService!
@@ -76,7 +77,7 @@ final class Engine: NSObject {
         }
 
         permissionTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
-            self?.periodicCheck()
+            MainActor.assumeIsolated { self?.periodicCheck() }
         }
         permissionTimer?.tolerance = 1
         EngineLog.write("Clicksmith Engine \(ClicksmithInfo.version) started\(status.startedAfterWake ? " (wake recovery)" : "")")
@@ -100,7 +101,7 @@ final class Engine: NSObject {
         status.lastError = "Could not open HID manager (\(result)). Restarting with a fresh process."
         EngineLog.write("ERROR: could not open HID manager (\(result)); exiting so launchd starts a fresh process")
         publishStatus(now: true)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { exit(1) }
+        onMain(after: 0.5) { exit(1) }
     }
 
     private func inputChanged(_ snap: InputSnapshot) {
@@ -118,7 +119,9 @@ final class Engine: NSObject {
         learnTimeout?.cancel()
         learnRequest = req
         input.beginLearning(req)
-        let timeout = DispatchWorkItem { [weak self] in self?.endLearning(writeResult: true) }
+        let timeout = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated { self?.endLearning(writeResult: true) }
+        }
         learnTimeout = timeout
         DispatchQueue.main.asyncAfter(deadline: .now() + req.timeout, execute: timeout)
         EngineLog.write("Button learning started (\(req.mode.rawValue))")
@@ -157,10 +160,9 @@ final class Engine: NSObject {
 
     private func reloadConfig() {
         // Parse off the main thread, swap on the main thread.
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+        DispatchQueue.global(qos: .userInitiated).async {
             let result = Result { try ConfigStore.load() }
-            DispatchQueue.main.async {
-                guard let self else { return }
+            onMain {
                 switch result {
                 case .success(let c):
                     self.config = c
@@ -252,7 +254,7 @@ final class Engine: NSObject {
         let delay = config.settings.wakeRestartDelay
         EngineLog.write("System woke; fresh-process restart in \(delay)s")
         publishStatus(now: true)
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+        onMain(after: delay) { [weak self] in
             self?.input.shutdown()
             EngineLog.write("Wake recovery: exiting cleanly; launchd will start a fresh engine")
             exit(0)
@@ -270,7 +272,7 @@ final class Engine: NSObject {
                 guard let observer, let name else { return }
                 let engine = Unmanaged<Engine>.fromOpaque(observer).takeUnretainedValue()
                 let value = name.rawValue as String
-                DispatchQueue.main.async { engine.handleIPC(value) }
+                onMain { engine.handleIPC(value) }
             }, name as CFString, nil, .deliverImmediately)
         }
     }
@@ -328,8 +330,8 @@ final class Engine: NSObject {
         if diagnostic {
             input.readLatency { [weak self] value in
                 guard let self, let value else { return }
-                self.status.latencyAvgMicros = value.avg
-                self.status.latencyMaxMicros = value.max
+                self.status.latencyAvgMicros = value.avgMicros
+                self.status.latencyMaxMicros = value.maxMicros
                 self.publishStatus()
             }
         } else if status.latencyAvgMicros != nil {

@@ -54,7 +54,7 @@ final class DeviceState {
 
 /// What the input thread needs from the configuration and the frontmost app.
 /// Built on the main thread and handed over whole, so the two threads never share mutable state.
-struct InputContext {
+struct InputContext: Sendable {
     var compiled: CompiledConfig
     var bundleID: String?
     var active: Bool
@@ -64,7 +64,7 @@ struct InputContext {
 }
 
 /// What the main thread shows in the status file, sent from the input thread after each change.
-struct InputSnapshot {
+struct InputSnapshot: Sendable {
     var devices: [DeviceInfo] = []
     var listeningDevices = 0
     var suppressionActive = false
@@ -72,19 +72,27 @@ struct InputSnapshot {
     var lastEnumeration: Date?
 }
 
+/// Diagnostic-mode processing time, HID callback to event posted.
+struct LatencyStats: Sendable {
+    var avgMicros: Double
+    var maxMicros: Double
+}
+
 /// Owns everything on the input path: the IOHID manager, connected devices, press dispatch,
 /// button learning and the suppression tap. Every stored property is touched only on the
 /// input thread. Public methods may be called from the main thread; they hop over with
 /// `thread.async`, and results come back on the main queue through the callbacks.
-final class InputService {
+///
+/// `@unchecked Sendable`: confined to the input thread by construction (see `InputThread`).
+final class InputService: @unchecked Sendable {
     private let thread: InputThread
     private let dispatcher: PressDispatcher
     private let suppressor: Suppressor
 
     // Callbacks, always invoked on the main queue.
-    var onSnapshot: ((InputSnapshot) -> Void)?
-    var onLearnResult: ((LearnResult) -> Void)?
-    var onHIDFailure: ((IOReturn) -> Void)?
+    var onSnapshot: (@MainActor @Sendable (InputSnapshot) -> Void)?
+    var onLearnResult: (@MainActor @Sendable (LearnResult) -> Void)?
+    var onHIDFailure: (@MainActor @Sendable (IOReturn) -> Void)?
 
     // Input-thread state
     private var manager: IOHIDManager?
@@ -126,23 +134,24 @@ final class InputService {
     func beginLearning(_ request: LearnRequest) { thread.async { self.beginLearningOnInput(request) } }
 
     /// Stops learning and returns what was detected, on the main queue.
-    func endLearning(_ completion: @escaping ([DetectedButton]) -> Void) {
+    func endLearning(_ completion: @escaping @MainActor @Sendable ([DetectedButton]) -> Void) {
         thread.async {
             let found = self.learned
             self.learnRequest = nil
             self.updateAllListening()
             self.publish()
-            DispatchQueue.main.async { completion(found) }
+            onMain { completion(found) }
         }
     }
 
     /// Average and maximum processing time in microseconds, on the main queue; nil when nothing was measured.
-    func readLatency(_ completion: @escaping ((avg: Double, max: Double)?) -> Void) {
+    func readLatency(_ completion: @escaping @MainActor @Sendable (LatencyStats?) -> Void) {
         thread.async {
             let value = self.latencyCount > 0
-                ? (avg: self.latencySumNs / Double(self.latencyCount) / 1000, max: self.latencyMaxNs / 1000)
+                ? LatencyStats(avgMicros: self.latencySumNs / Double(self.latencyCount) / 1000,
+                               maxMicros: self.latencyMaxNs / 1000)
                 : nil
-            DispatchQueue.main.async { completion(value) }
+            onMain { completion(value) }
         }
     }
 
@@ -176,7 +185,7 @@ final class InputService {
         let result = IOHIDManagerOpen(m, IOOptionBits(kIOHIDOptionsTypeNone))
         guard result == kIOReturnSuccess else {
             IOHIDManagerUnscheduleFromRunLoop(m, thread.cfRunLoop, CFRunLoopMode.defaultMode.rawValue)
-            DispatchQueue.main.async { self.onHIDFailure?(result) }
+            onMain { self.onHIDFailure?(result) }
             return
         }
         manager = m
@@ -349,7 +358,7 @@ final class InputService {
             updateAllListening()
             publish()
         }
-        DispatchQueue.main.async { self.onLearnResult?(result) }
+        onMain { self.onLearnResult?(result) }
     }
 
     // MARK: - Status (input thread)
@@ -359,6 +368,6 @@ final class InputService {
         snapshot.listeningDevices = devices.values.filter(\.listening).count
         snapshot.suppressionActive = suppressor.isActive
         let copy = snapshot
-        DispatchQueue.main.async { self.onSnapshot?(copy) }
+        onMain { self.onSnapshot?(copy) }
     }
 }
