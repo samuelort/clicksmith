@@ -26,5 +26,5 @@ Page Up
 Page Down
 Input Monitoring is not granted. Allow “Clicksmith Engine” in Privacy & Security.
 Engine not found inside the app bundle. Run scripts/install.sh.
-Allow “Clicksmith” in System Settings > General > Login Items so the engine can start at login.
+Allow “Clicksmith” in System Settings › General › Login Items so the engine can start at login.
 app

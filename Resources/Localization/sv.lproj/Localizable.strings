@@ -410,4 +410,4 @@
 "Page Down" = "Sida ned";
 "Input Monitoring is not granted. Allow “Clicksmith Engine” in Privacy & Security." = "Inmatningsövervakning är inte tillåten. Tillåt ”Clicksmith Engine” i Integritet och säkerhet.";
 "Engine not found inside the app bundle. Run scripts/install.sh." = "Motorn finns inte i appaketet. Kör scripts/install.sh.";
-"Allow “Clicksmith” in System Settings > General > Login Items so the engine can start at login." = "Tillåt ”Clicksmith” i Systeminställningar > Allmänt > Inloggningsobjekt så att motorn kan starta vid inloggning.";
+"Allow “Clicksmith” in System Settings › General › Login Items so the engine can start at login." = "Tillåt ”Clicksmith” i Systeminställningar › Allmänt › Inloggningsobjekt så att motorn kan starta vid inloggning.";
