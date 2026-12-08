@@ -3,6 +3,11 @@
 The Windows app keeps its own changelog in `windows/docs/CHANGELOG.md`.
 Versions follow the `VERSION` file; release tags are `v` plus that version.
 
+## 2.0.0-rc.3
+
+- The disk image now opens in the designed install window. RC 2's release build could not find the DMG tool and fell back to a plain window.
+- Release and CI builds fail if the DMG is plain or the app isn't universal.
+
 ## 2.0.0-rc.2
 
 Second release candidate: the first one you can download and install without building it yourself.
