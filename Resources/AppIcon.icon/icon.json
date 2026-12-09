@@ -1,13 +1,26 @@
 {
   "fill" : {
-    "solid" : "srgb:0.88627,0.86275,0.82353,1.00000"
+    "linear-gradient" : [
+      "srgb:0.85098,0.58431,0.37647,1.00000",
+      "srgb:0.43137,0.18824,0.09412,1.00000"
+    ],
+    "orientation" : {
+      "start" : {
+        "x" : 0.3,
+        "y" : 0
+      },
+      "stop" : {
+        "x" : 0.7,
+        "y" : 1
+      }
+    }
   },
   "groups" : [
     {
       "layers" : [
         {
-          "image-name" : "spark.png",
-          "name" : "spark",
+          "image-name" : "glow.png",
+          "name" : "glow",
           "position" : {
             "scale" : 1,
             "translation-in-points" : [
@@ -18,12 +31,12 @@
         }
       ],
       "shadow" : {
-        "kind" : "neutral",
+        "kind" : "none",
         "opacity" : 0.5
       },
       "translucency" : {
-        "enabled" : true,
-        "value" : 0.4
+        "enabled" : false,
+        "value" : 0.5
       }
     },
     {
@@ -41,12 +54,12 @@
         }
       ],
       "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.5
+        "kind" : "layer-color",
+        "opacity" : 0.55
       },
       "translucency" : {
-        "enabled" : false,
-        "value" : 0.5
+        "enabled" : true,
+        "value" : 0.15
       }
     }
   ],

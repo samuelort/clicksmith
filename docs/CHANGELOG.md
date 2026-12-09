@@ -3,6 +3,16 @@
 The Windows app keeps its own changelog in `windows/docs/CHANGELOG.md`.
 Versions follow the `VERSION` file; release tags are `v` plus that version.
 
+## Unreleased
+
+### New icon: Glöd
+
+- **New app icon.** A copper tile that glows like hot metal, a porcelain mouse and a scroll wheel lit like an ember. It stands out in the Dock in light and dark, and stays clear at 16 and 32 px.
+- **macOS 26:** the layered icon is rebuilt from the same art (gradient tile, mouse and glow layers), so Liquid Glass, dark, clear and tinted appearances come from one design. macOS 13–15 get the classic icon.
+- **Menu bar symbols** change shape, not only shade: active has a lit wheel, paused shows two bars, stopped has a slash.
+- **Disk image:** the arrow now fades from copper to the icon's ember.
+- All icon art is drawn by `scripts/icon/make-icon.py`, so it can be regenerated at any size.
+
 ## 2.0.0-rc.4
 
 Everything from the 2.1 hardening and 2.2 polish work, in one release candidate.
