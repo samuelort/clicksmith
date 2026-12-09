@@ -10,9 +10,11 @@ struct PermissionChecklist: View {
     var detailed = false
 
     var body: some View {
+        // Only the first permission still missing gets the prominent button: one next step.
+        let next = EnginePermission.allCases.first { !$0.isGranted(in: state) }
         VStack(alignment: .leading, spacing: Space.s) {
             ForEach(Array(EnginePermission.allCases.enumerated()), id: \.element) { index, p in
-                PermissionRowView(permission: p, number: index + 1, detailed: detailed)
+                PermissionRowView(permission: p, number: index + 1, detailed: detailed, isNext: p == next)
             }
         }
     }
@@ -23,6 +25,7 @@ private struct PermissionRowView: View {
     let permission: EnginePermission
     let number: Int
     let detailed: Bool
+    var isNext = false
 
     private var granted: Bool { permission.isGranted(in: state) }
     private var unknown: Bool { state.status == nil }
@@ -60,14 +63,21 @@ private struct PermissionRowView: View {
             } else if unknown {
                 Text("Engine not running").font(.callout).foregroundStyle(.secondary)
             } else {
-                Button("Open System Settings") { PermissionFlow.shared.open(permission) }
-                    .help("Opens Privacy & Security at the right list. Switch on “Clicksmith Engine” there.")
+                if isNext {
+                    Button("Open System Settings") { PermissionFlow.shared.open(permission) }
+                        .prominentButtonStyle()
+                        .help("Opens Privacy & Security at the right list. Switch on “Clicksmith Engine” there.")
+                } else {
+                    Button("Open System Settings") { PermissionFlow.shared.open(permission) }
+                        .help("Opens Privacy & Security at the right list. Switch on “Clicksmith Engine” there.")
+                }
             }
         }
         .padding(Space.m)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.card))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .strokeBorder(granted ? Palette.sage.opacity(0.35) : Palette.stone.opacity(0.15)))
+            .strokeBorder(granted ? Palette.sage.opacity(0.35) : (isNext && !unknown ? Palette.amber.opacity(0.7) : Palette.stone.opacity(0.15)),
+                          lineWidth: isNext && !granted && !unknown ? 1.5 : 1))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
         .accessibilityValue(granted ? String(localized: "Allowed") : String(localized: "Not allowed yet"))

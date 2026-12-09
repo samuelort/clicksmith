@@ -75,7 +75,6 @@
 "Help" = "Hjälp";
 "Clicksmith Help" = "Clicksmith Hjälp";
 "Clicksmith: %@" = "Clicksmith: %@";
-"Clicksmith — %@" = "Clicksmith – %@";
 "Mouse: none connected" = "Mus: ingen ansluten";
 "Mouse: %@" = "Mus: %@";
 "Buttons: %@ active" = "Knappar: %@ aktiva";
@@ -412,3 +411,6 @@
 "Active profile" = "Aktiv profil";
 "1 button mapped" = "1 knapp kopplad";
 "%@ buttons mapped" = "%@ knappar kopplade";
+"Profile: %@" = "Profil: %@";
+"Resumed" = "Igång igen";
+"Press ⌃⌥⌘⎋ again to resume." = "Tryck ⌃⌥⌘⎋ igen för att fortsätta.";
