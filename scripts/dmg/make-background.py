@@ -13,6 +13,7 @@ OUT = os.path.dirname(os.path.abspath(__file__))
 W, H = 660, 400
 PAPER_TOP, PAPER_BOTTOM = (247, 244, 239), (239, 234, 227)
 INK, MUTE, COPPER = (31, 28, 25), (109, 100, 91), (160, 96, 58)
+GLOW = (217, 138, 61)  # the "Glöd" icon's ember, at the arrow's tip
 
 
 def font(name, size):
@@ -44,8 +45,10 @@ def draw(scale):
     for i in range(steps):
         a = a0 + (a1 - a0) * i / (steps - 1)
         x, y = cx + r * math.cos(a), cy + r * math.sin(a)
-        d = 2.6 * ss
-        px.ellipse([x * ss - d, y * ss - d, x * ss + d, y * ss + d], fill=COPPER)
+        d = (2.2 + 0.8 * i / (steps - 1)) * ss
+        t = i / (steps - 1)
+        c = tuple(round(p + (q - p) * t) for p, q in zip(COPPER, GLOW))
+        px.ellipse([x * ss - d, y * ss - d, x * ss + d, y * ss + d], fill=c)
     tip_a = a1 + math.radians(5)
     tx, ty = cx + r * math.cos(tip_a), cy + r * math.sin(tip_a)
     tangent = tip_a + math.pi / 2
@@ -53,7 +56,7 @@ def draw(scale):
     back = (tx - size * math.cos(tangent), ty - size * math.sin(tangent))
     left = (back[0] + 6 * math.cos(tangent + math.pi / 2), back[1] + 6 * math.sin(tangent + math.pi / 2))
     right = (back[0] - 6 * math.cos(tangent + math.pi / 2), back[1] - 6 * math.sin(tangent + math.pi / 2))
-    px.polygon([(tx * ss, ty * ss), (left[0] * ss, left[1] * ss), (right[0] * ss, right[1] * ss)], fill=COPPER)
+    px.polygon([(tx * ss, ty * ss), (left[0] * ss, left[1] * ss), (right[0] * ss, right[1] * ss)], fill=GLOW)
 
     return img.resize((W * scale, H * scale), Image.LANCZOS)
 
