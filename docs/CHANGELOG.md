@@ -3,7 +3,9 @@
 The Windows app keeps its own changelog in `windows/docs/CHANGELOG.md`.
 Versions follow the `VERSION` file; release tags are `v` plus that version.
 
-## Unreleased
+## 2.0.0-rc.5
+
+The premium look: the Glöd icon, a status-first main window, and polish for first run, settings and the menu bar.
 
 ### New icon: Glöd
 
