@@ -3,7 +3,9 @@
 The Windows app keeps its own changelog in `windows/docs/CHANGELOG.md`.
 Versions follow the `VERSION` file; release tags are `v` plus that version.
 
-## Unreleased
+## 2.0.0-rc.5
+
+The premium look: the Glöd icon, a status-first main window, and polish for first run, settings and the menu bar.
 
 ### New icon: Glöd
 
@@ -21,6 +23,14 @@ Versions follow the `VERSION` file; release tags are `v` plus that version.
 - **Choosing an action is one click.** The mapping editor shows the five kinds of action as tiles instead of a menu.
 - **A glow for live moments.** The button being learned, and the new-mapping sheet while it listens, glow in the icon's ember colour, with a ring that stops under Reduce Motion.
 - Calmer cards (hairline edges) and a new empty state when no mouse is found.
+
+### First run, settings and menu bar
+
+- **Welcome** shows the three promises (private, light, safe) as cards, and the last step shows the app icon with a check.
+- **Permissions show one next step.** The first permission still missing gets an amber edge and the only prominent button; allowed ones turn green.
+- **About** puts the privacy promise in a green pill under the version.
+- **Menu bar menu** opens with the icon, name and status, and shows the active app profile.
+- **Pause HUD.** Pausing or resuming, from the menu, the window or ⌃⌥⌘⎋, shows a short HUD in the middle of the screen, like the volume HUD.
 
 ## 2.0.0-rc.4
 

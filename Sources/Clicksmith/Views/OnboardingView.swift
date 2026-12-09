@@ -102,9 +102,8 @@ struct OnboardingView: View {
 
     private var welcome: some View {
         VStack(spacing: 14) {
-            Image(nsImage: AppIcons.logo).resizable().frame(width: 112, height: 112)
-                .shadow(color: .black.opacity(0.10), radius: 14, y: 6)
-                .accessibilityHidden(true)
+            LogoImage(size: 112)
+                .shadow(color: Palette.copper.opacity(0.35), radius: 16, y: 8)
             Text("Welcome to Clicksmith").font(.largeTitle.weight(.semibold))
             Text("Give every mouse button a job: a shortcut, a media key, an app or a snippet of text, the same everywhere or different in each app.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
@@ -114,6 +113,7 @@ struct OnboardingView: View {
                 promise("bolt", "Light", "A tiny engine that ignores the trackpad.")
                 promise("arrow.uturn.backward", "Safe", "⌃⌥⌘⎋ pauses everything, any time.")
             }
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.top, Space.s)
             if !inApplications {
                 Banner(kind: .info,
@@ -125,13 +125,16 @@ struct OnboardingView: View {
     }
 
     private func promise(_ icon: String, _ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: icon).font(.title2).foregroundStyle(Color.ember).accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 6) {
+            Image(systemName: icon).font(.title3).foregroundStyle(Color.ember).accessibilityHidden(true)
             Text(title).font(.headline)
-            Text(detail).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Text(detail).font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity)
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .cardBackground()
     }
 
     private var engineStep: some View {
@@ -173,10 +176,17 @@ struct OnboardingView: View {
 
     private var readyStep: some View {
         VStack(spacing: 14) {
-            Image(systemName: allGranted ? "checkmark.seal.fill" : "clock.badge.exclamationmark")
-                .font(.system(size: 52, weight: .regular))
-                .foregroundStyle(allGranted ? Palette.sage : Palette.amber)
-                .accessibilityHidden(true)
+            LogoImage(size: 88)
+                .shadow(color: Palette.copper.opacity(0.30), radius: 12, y: 6)
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: allGranted ? "checkmark.circle.fill" : "clock.fill")
+                        .font(.system(size: 26))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, allGranted ? Palette.sage : Palette.amber)
+                        .background(Circle().fill(Palette.canvas).padding(-2))
+                        .offset(x: 6, y: 6)
+                        .accessibilityHidden(true)
+                }
             Text(allGranted ? String(localized: "You're ready") : String(localized: "Almost ready")).font(.largeTitle.weight(.semibold))
             Text(allGranted ? String(localized: "Here's how to make the most of Clicksmith.")
                             : String(localized: "Permissions can be finished any time in Settings › Permissions. Until then your buttons work as usual."))
