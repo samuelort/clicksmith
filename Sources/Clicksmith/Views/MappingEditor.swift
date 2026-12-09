@@ -51,10 +51,7 @@ struct NewMappingSheet: View {
                 Banner(kind: .warning, text: "No mouse detected. Check that Clicksmith Engine is running and has Input Monitoring permission.")
             }
             VStack(spacing: 14) {
-                Image(systemName: learning ? "hand.point.up.left.fill" : "computermouse")
-                    .font(.system(size: 46, weight: .light))
-                    .accessibilityHidden(true)
-                    .foregroundStyle(learning ? Color.ember : Color.secondary)
+                ListeningMouse(active: learning).frame(width: 96, height: 96)
                 Text(learning ? String(localized: "Press the mouse button you want to configure.")
                               : String(localized: "Click “Learn Button”, keep the mouse still, then press the button."))
                     .multilineTextAlignment(.center)
@@ -132,7 +129,7 @@ struct MappingEditor: View {
                 Section("Everywhere (default)") {
                     Toggle("Do something in all apps", isOn: $hasDefault)
                     if hasDefault {
-                        ActionEditor(action: $defaultAction, systemButtonNumber: m.systemButtonNumber)
+                        ActionEditor(action: $defaultAction, systemButtonNumber: m.systemButtonNumber, tiles: true)
                     } else {
                         Text("The button only does something in the apps below.").foregroundStyle(.secondary)
                     }
@@ -249,5 +246,37 @@ struct MappingEditor: View {
 
     private func close() {
         if let onDone { onDone() } else { dismiss() }
+    }
+}
+
+/// A small mouse whose wheel glows while Clicksmith listens, with a ring that grows from it.
+/// The ring stops under Reduce Motion; the glow stays.
+struct ListeningMouse: View {
+    let active: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !active || reduceMotion)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.6) / 1.6
+            ZStack {
+                if active && !reduceMotion {
+                    Circle()
+                        .stroke(Palette.glow.opacity(0.55 * (1 - t)), lineWidth: 2)
+                        .frame(width: 44 + 48 * t, height: 44 + 48 * t)
+                }
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(LinearGradient(colors: [Palette.card, Palette.sidebar], startPoint: .top, endPoint: .bottom))
+                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.stone.opacity(0.3), lineWidth: 1))
+                    .shadow(color: .black.opacity(0.08), radius: 6, y: 3)
+                    .frame(width: 38, height: 58)
+                Capsule()
+                    .fill(active ? Palette.glow : Palette.stone.opacity(0.35))
+                    .frame(width: 6, height: 13)
+                    .shadow(color: active ? Palette.glow : .clear, radius: 6)
+                    .offset(y: -14)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .accessibilityHidden(true)
     }
 }

@@ -44,6 +44,36 @@ private struct Sidebar: View {
                     .badge(item == .overview ? state.missingPermissions : 0)
                     .tag(item)
             }
+            if !state.visibleDevices.isEmpty || state.hiddenBuiltInCount > 0 {
+                Section("Mice") {
+                    ForEach(state.visibleDevices) { d in
+                        Button {
+                            state.selectedDeviceID = d.id
+                            state.selection = .buttons
+                        } label: {
+                            HStack(spacing: 6) {
+                                Label(d.name, systemImage: d.isBuiltIn ? "laptopcomputer" : "computermouse")
+                                    .lineLimit(1)
+                                    .opacity(d.connected ? 1 : 0.55)
+                                Spacer(minLength: 0)
+                                if d.connected { StatusDot(state: .active) }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(d.connected ? transportName(d.transport) : String(localized: "Not connected"))
+                        .accessibilityLabel(d.connected ? d.name : String(localized: "\(d.name) (not connected)"))
+                    }
+                    if state.hiddenBuiltInCount > 0 {
+                        Button(state.hiddenBuiltInCount == 1 ? String(localized: "1 built-in device hidden · Show")
+                               : String(localized: "\(state.hiddenBuiltInCount.formatted()) built-in devices hidden · Show")) {
+                            state.update { $0.settings.showBuiltInDevices = true }
+                        }
+                        .buttonStyle(.accentLink)
+                        .font(.caption)
+                    }
+                }
+            }
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -69,22 +99,15 @@ struct OverviewView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
-                header
+                hero
                 if state.missingPermissions > 0 { setupCard }
                 banners
-                // Two aligned rows; cards in a row share their height.
-                VStack(spacing: Space.l) {
-                    HStack(alignment: .top, spacing: Space.l) {
-                        buttonsCard
-                        profilesCard
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                    HStack(alignment: .top, spacing: Space.l) {
-                        engineCard
-                        miceCard
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
+                // Cards in the row share their height.
+                HStack(alignment: .top, spacing: Space.l) {
+                    buttonsCard
+                    profilesCard
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
             .pageFrame()
         }
@@ -92,24 +115,91 @@ struct OverviewView: View {
         .sheet(item: $editing) { (m: ButtonMapping) in MappingEditor(mapping: m, isNew: false).tint(Color.ember) }
     }
 
-    // MARK: Header
+    // MARK: Status
 
-    private var header: some View {
-        HStack(alignment: .center, spacing: Space.l) {
-            LogoImage(size: 56)
-                .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
+    /// The one question that matters first: is it working? The user's mouse is drawn with
+    /// the mapped buttons in copper; engine facts sit underneath.
+    private var hero: some View {
+        HStack(alignment: .center, spacing: Space.xl) {
+            MouseDiagram(hotspots: [.left, .right, .middle, .special("DPI Button"), .forward, .back],
+                         pending: nil, hovered: .constant(nil),
+                         mapped: { overviewMapped($0) }, help: { _ in "" }, onTap: { _ in })
+                .scaleEffect(0.6)
+                .frame(width: 120, height: 176)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
-                Text("Clicksmith").font(.largeTitle.weight(.semibold))
-                HStack(spacing: Space.s) {
+                HStack(alignment: .center) {
                     StatusPill(state: state.healthVisual, text: state.healthTitle)
-                    Text(state.healthDetail).font(.callout).foregroundStyle(.secondary)
+                        .help(state.healthDetail)
+                    Spacer()
+                    Toggle("Pause all", isOn: Binding(get: { state.config.settings.paused }, set: { state.setPaused($0) }))
+                        .toggleStyle(.switch)
+                        .help("Pause every mapping. ⌃⌥⌘⎋ is the emergency pause.")
                 }
+                Text(heroTitle).font(.title2.weight(.semibold)).padding(.top, 2)
+                Text(heroSubtitle).foregroundStyle(.secondary).lineLimit(2)
+                if state.engineRunning {
+                    TimelineView(.periodic(from: .now, by: 30)) { _ in
+                        HStack(alignment: .top, spacing: Space.xl) {
+                            metric(duration(since: state.status?.startedAt), label: "Uptime")
+                            metric(activeProfileName, label: "Active profile")
+                            metric(state.status?.lastWakeRecovery == nil ? String(localized: "Ready") : String(localized: "Recovered"),
+                                   label: "After sleep")
+                        }
+                    }
+                    .padding(.top, Space.s)
+                }
+                HStack(spacing: Space.m) {
+                    if state.engineRunning {
+                        Button("Restart Engine") { restartEngine() }
+                    } else {
+                        Button("Start Engine") { startEngine() }.prominentButtonStyle()
+                    }
+                    Button("Diagnostics") { state.openSettings(.diagnostics) }.buttonStyle(.accentLink)
+                }
+                .padding(.top, Space.s)
             }
-            Spacer()
-            Toggle("Pause all", isOn: Binding(get: { state.config.settings.paused }, set: { state.setPaused($0) }))
-                .toggleStyle(.switch)
-                .help("Pause every mapping. ⌃⌥⌘⎋ is the emergency pause.")
         }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .heroBackground()
+    }
+
+    private var heroTitle: String {
+        if !state.engineRunning {
+            return state.config.settings.engineEnabled ? String(localized: "The engine isn't running.")
+                                                       : String(localized: "The engine is switched off.")
+        }
+        switch state.config.mappings.filter(\.enabled).count {
+        case 0: return String(localized: "No buttons mapped yet.")
+        case 1: return String(localized: "1 button mapped")
+        case let n: return String(localized: "\(n.formatted()) buttons mapped")
+        }
+    }
+
+    private var heroSubtitle: String {
+        let mice = state.connectedMice
+        if !state.engineRunning || mice.isEmpty { return engineCaption }
+        if mice.count == 1, let d = mice.first {
+            let t = transportName(d.transport)
+            return t.isEmpty ? d.name : "\(d.name) · \(t)"
+        }
+        return mice.map(\.name).joined(separator: " · ")
+    }
+
+    private var activeProfileName: String {
+        if let last = state.lastUsedApp, last.profile != nil { return last.name }
+        return String(localized: "Default")
+    }
+
+    /// Whether any enabled mapping uses this part of the drawing (any mouse).
+    private func overviewMapped(_ h: MouseHotspot) -> Bool {
+        let active = state.config.mappings.filter(\.enabled)
+        if let n = h.systemNumber {
+            return active.contains { $0.systemButtonNumber == n || ($0.systemButtonNumber == nil && SystemButton.guessNumber(for: $0.button) == n) }
+        }
+        return active.contains { $0.systemButtonNumber == nil && SystemButton.guessNumber(for: $0.button) == nil }
     }
 
     // MARK: Setup
@@ -216,37 +306,6 @@ struct OverviewView: View {
         }
     }
 
-    private var engineCard: some View {
-        Card(title: "Engine", systemImage: "bolt.fill") {
-            TimelineView(.periodic(from: .now, by: 30)) { _ in
-                VStack(alignment: .leading, spacing: Space.m) {
-                    if state.engineRunning {
-                        HStack(alignment: .top, spacing: Space.xl) {
-                            metric(miceCount(state.listeningNames.count), label: "Listening")
-                            metric(duration(since: state.status?.startedAt), label: "Uptime")
-                            metric(state.status?.lastWakeRecovery == nil ? String(localized: "Ready") : String(localized: "Recovered"),
-                                   label: "After sleep")
-                        }
-                        Text(engineCaption).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                    } else {
-                        Text(state.config.settings.engineEnabled ? String(localized: "The engine isn't running.")
-                                                                 : String(localized: "The engine is switched off."))
-                            .foregroundStyle(Palette.clay)
-                    }
-                }
-            }
-            Spacer(minLength: 0)
-            HStack(spacing: Space.m) {
-                if state.engineRunning {
-                    Button("Restart Engine") { restartEngine() }
-                } else {
-                    Button("Start Engine") { startEngine() }.prominentButtonStyle()
-                }
-                Button("Diagnostics") { state.openSettings(.diagnostics) }.buttonStyle(.accentLink)
-            }
-        }
-    }
-
     private var engineCaption: String {
         if !state.inputMonitoringGranted { return String(localized: "Waiting for Input Monitoring permission") }
         let names = state.listeningNames
@@ -258,51 +317,6 @@ struct OverviewView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value).font(.callout.weight(.semibold)).monospacedDigit()
             Text(label).font(.caption2).foregroundStyle(.secondary)
-        }
-    }
-
-    private var miceCard: some View {
-        Card(title: "Mice", systemImage: "computermouse.fill") {
-            if !state.engineRunning {
-                Text("Start the engine to see your mice.").foregroundStyle(.secondary)
-            } else if !state.inputMonitoringGranted {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Mice appear once Input Monitoring is allowed.").foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button("Open System Settings") { PermissionFlow.shared.open(.inputMonitoring) }
-                        .buttonStyle(.accentLink)
-                }
-            } else if state.connectedMice.isEmpty {
-                Text("No mouse connected.").foregroundStyle(.secondary)
-            } else {
-                VStack(alignment: .leading, spacing: Space.m) {
-                    ForEach(state.connectedMice) { d in
-                        HStack(spacing: Space.m) {
-                            Image(systemName: d.isBuiltIn ? "laptopcomputer" : "computermouse.fill")
-                                .font(.system(size: 13))
-                                .foregroundStyle(Palette.stone)
-                                .frame(width: 18)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(d.name).lineLimit(1)
-                                Text(transportName(d.transport)).font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            if d.listening == true {
-                                Circle().fill(Palette.sage).frame(width: 6, height: 6).help("Listening")
-                            }
-                        }
-                    }
-                }
-            }
-            Spacer(minLength: 0)
-            if state.hiddenBuiltInCount > 0 {
-                Button(state.hiddenBuiltInCount == 1 ? String(localized: "1 built-in device hidden · Show")
-                       : String(localized: "\(state.hiddenBuiltInCount.formatted()) built-in devices hidden · Show")) {
-                    state.update { $0.settings.showBuiltInDevices = true }
-                }
-                .buttonStyle(.accentLink)
-                .font(.caption)
-            }
         }
     }
 

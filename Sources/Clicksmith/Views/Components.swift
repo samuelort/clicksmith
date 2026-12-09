@@ -16,8 +16,11 @@ enum Palette {
         })
     }
 
-    /// Muted copper — the scroll wheel and spark in the icon.
+    /// Muted copper — the one accent: selection, links, mapped buttons.
     static let copper = dynamic((160, 96, 58), (212, 152, 112))
+    /// Ember from the "Glöd" icon's scroll wheel. Only for live things: a button being
+    /// learned, a press that just happened. Never for static decoration.
+    static let glow = dynamic((217, 138, 61), (240, 173, 98))
     /// Window background: warm paper / warm charcoal.
     static let canvas = dynamic((244, 241, 236), (30, 29, 27))
     /// Cards and sheets.
@@ -230,9 +233,21 @@ extension View {
         background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(Palette.card)
-                .shadow(color: .black.opacity(0.025), radius: 5, y: 1)
+                .shadow(color: .black.opacity(0.04), radius: 1, y: 0.5)
         )
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.stone.opacity(0.12)))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.stone.opacity(0.16), lineWidth: 0.5))
+    }
+
+    /// The status card's surface: the card with a faint copper warmth from the top left.
+    func heroBackground() -> some View {
+        background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(LinearGradient(colors: [Palette.copper.opacity(0.10), Palette.card.opacity(0)],
+                                     startPoint: .topLeading, endPoint: .center))
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.card))
+                .shadow(color: .black.opacity(0.04), radius: 1, y: 0.5)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.stone.opacity(0.16), lineWidth: 0.5))
     }
 }
 
@@ -301,16 +316,55 @@ struct PageHeader: View {
 
 // MARK: - Showing what a button does
 
+/// What a button does, drawn as keycaps when it is a shortcut (⇧ ⌘ 3), as one cap otherwise.
 struct ShortcutBadge: View {
     let text: String
     var body: some View {
-        Text(text)
-            .font(.system(.callout, design: .rounded).weight(.medium))
+        HStack(spacing: 3) {
+            ForEach(Array(Keycap.split(text).enumerated()), id: \.offset) { _, part in
+                Keycap(text: part)
+            }
+        }
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
+    }
+}
+
+/// One key: a small raised cap on the page colour.
+struct Keycap: View {
+    let text: String
+    var body: some View {
+        Text(verbatim: text)
+            .font(.system(.callout, design: .rounded).weight(.semibold))
             .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Palette.stone.opacity(0.11)))
+            .frame(minWidth: 14)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Palette.canvas)
+                    .shadow(color: .black.opacity(0.10), radius: 0, y: 1)
+            )
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Palette.stone.opacity(0.22), lineWidth: 0.5))
+    }
+
+    private static let modifiers: Set<Character> = ["⌃", "⌥", "⇧", "⌘"]
+
+    /// "⇧⌘3" → ["⇧", "⌘", "3"]; "fn ⌘K" → ["fn", "⌘", "K"]; anything else stays whole.
+    static func split(_ text: String) -> [String] {
+        var rest = Substring(text)
+        var parts: [String] = []
+        if rest.hasPrefix("fn ") { parts.append("fn"); rest = rest.dropFirst(3) }
+        while let c = rest.first, modifiers.contains(c) {
+            parts.append(String(c))
+            rest = rest.dropFirst()
+        }
+        // Only split real shortcuts: modifiers followed by one short key name.
+        guard !parts.isEmpty, !rest.isEmpty, rest.count <= 6, !rest.contains(" ") else { return [text] }
+        parts.append(String(rest))
+        return parts
     }
 }
 

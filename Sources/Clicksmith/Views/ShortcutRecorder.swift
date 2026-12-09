@@ -87,19 +87,24 @@ struct ShortcutRecorder: View {
 struct ActionEditor: View {
     @Binding var action: ButtonAction
     let systemButtonNumber: Int?
+    /// Show the kinds of action as a row of tiles (the main action) instead of a menu (per app).
+    var tiles = false
     @ObservedObject private var state = AppState.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if tiles { kindTiles }
             HStack(alignment: .top, spacing: 12) {
-                Picker("Action", selection: $action.kind) {
-                    ForEach(ActionKind.allCases, id: \.self) { k in
-                        Label(k.localizedTitle, systemImage: icon(k)).tag(k)
+                if !tiles {
+                    Picker("Action", selection: $action.kind) {
+                        ForEach(ActionKind.allCases, id: \.self) { k in
+                            Label(k.localizedTitle, systemImage: icon(k)).tag(k)
+                        }
                     }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .fixedSize()
                 }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                .fixedSize()
 
                 switch action.kind {
                 case .shortcut:
@@ -140,6 +145,29 @@ struct ActionEditor: View {
             }
             if let note = blockNote {
                 Label(note, systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var kindTiles: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
+            ForEach(ActionKind.allCases, id: \.self) { k in
+                let on = action.kind == k
+                Button { action.kind = k } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Image(systemName: icon(k)).font(.system(size: 15)).foregroundStyle(Color.ember)
+                        Text(k.localizedTitle).font(.callout.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(on ? Color.ember.opacity(0.08) : Palette.card))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(on ? Color.ember : Palette.stone.opacity(0.22), lineWidth: on ? 2 : 0.5))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(k.localizedTitle)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
     }

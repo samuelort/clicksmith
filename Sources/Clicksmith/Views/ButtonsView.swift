@@ -27,7 +27,7 @@ struct ButtonsView: View {
 
     private var emptyState: some View {
         VStack(spacing: Space.m) {
-            Image(systemName: "computermouse").font(.system(size: 44, weight: .light)).foregroundStyle(Color.ember).accessibilityHidden(true)
+            SleepingMouse().frame(width: 84, height: 84)
             Text("No mouse yet").font(.title2.weight(.semibold))
             Text(!state.engineRunning ? String(localized: "Start the engine to see your mice.")
                  : (state.inputMonitoringGranted ? String(localized: "Connect a mouse and it appears here automatically.")
@@ -149,7 +149,7 @@ private struct DeviceButtonsPage: View {
             if let pending {
                 HStack(spacing: Space.s) {
                     ProgressView().controlSize(.small)
-                    Text("Press \(pending.displayName) on your mouse now…").foregroundStyle(Color.ember)
+                    Text("Press \(pending.displayName) on your mouse now…").foregroundStyle(Palette.glow)
                     Spacer()
                     Button("Cancel") { cancelLearning() }
                 }
@@ -279,7 +279,7 @@ private struct DeviceButtonsPage: View {
             HStack {
                 if scanning {
                     ProgressView().controlSize(.small)
-                    Text("Listening… press each button").foregroundStyle(Color.ember)
+                    Text("Listening… press each button").foregroundStyle(Palette.glow)
                     Spacer()
                     Button("Stop") { state.stopLearning() }
                 } else {
@@ -375,7 +375,7 @@ struct MouseDiagram: View {
     }
 
     private func fill(_ h: MouseHotspot, base: Double) -> Color {
-        if pending == h { return Color.ember.opacity(0.45) }
+        if pending == h { return Palette.glow }
         if mapped(h) { return Color.ember.opacity(hovered == h.id ? 1 : 0.85) }
         return hovered == h.id ? Color.ember.opacity(0.20) : Palette.stone.opacity(base)
     }
@@ -386,7 +386,7 @@ struct MouseDiagram: View {
 
     private func zone(_ h: MouseHotspot) -> some View {
         Button { onTap(h) } label: {
-            Rectangle().fill(fill(h, base: 0.0)).contentShape(Rectangle())
+            Rectangle().fill(fill(h, base: 0.0).opacity(pending == h ? 0.55 : 1)).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .background(Palette.card)
@@ -401,6 +401,7 @@ struct MouseDiagram: View {
             shape.fill(fill(h, base: 0.12))
                 .overlay(shape.stroke(Palette.stone.opacity(0.35), lineWidth: 1))
                 .frame(width: width, height: height)
+                .shadow(color: pending == h ? Palette.glow.opacity(0.9) : .clear, radius: 8)
                 .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -408,5 +409,26 @@ struct MouseDiagram: View {
         .help("\(h.displayName): \(help(h))")
         .accessibilityLabel("\(h.displayName), \(help(h))")
         .accessibilityAddTraits(mapped(h) ? .isSelected : [])
+    }
+}
+
+// MARK: - Empty-state drawing
+
+/// A dashed mouse outline with a small "z z": no mouse is talking to Clicksmith yet.
+struct SleepingMouse: View {
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Palette.stone.opacity(0.7), style: StrokeStyle(lineWidth: 2, dash: [3, 4]))
+                .frame(width: 40, height: 64)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            HStack(alignment: .top, spacing: 1) {
+                Text(verbatim: "z").font(.system(size: 13, weight: .bold, design: .rounded))
+                Text(verbatim: "z").font(.system(size: 9, weight: .bold, design: .rounded)).offset(y: -6)
+            }
+            .foregroundStyle(Palette.stone)
+            .offset(x: -8, y: 4)
+        }
+        .accessibilityHidden(true)
     }
 }

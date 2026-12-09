@@ -199,7 +199,6 @@
 "Last active: %@" = "Senast aktiv: %@";
 "In use" = "Används";
 "Engine" = "Motor";
-"Listening" = "Lyssnar";
 "Uptime" = "Drifttid";
 "Ready" = "Redo";
 "Recovered" = "Återställd";
@@ -211,7 +210,6 @@
 "Waiting for Input Monitoring permission" = "Väntar på behörighet för Inmatningsövervakning";
 "Waiting for a mouse" = "Väntar på en mus";
 "Mice" = "Möss";
-"No mouse connected." = "Ingen mus ansluten.";
 "1 built-in device hidden · Show" = "1 inbyggd enhet dold · Visa";
 "%@ built-in devices hidden · Show" = "%@ inbyggda enheter dolda · Visa";
 "Emergency pause is on (⌃⌥⌘⎋). Mappings and button blocking are off." = "Nödpausen är på (⌃⌥⌘⎋). Kopplingar och knappblockering är av.";
@@ -411,3 +409,6 @@
 "Input Monitoring is not granted. Allow “Clicksmith Engine” in Privacy & Security." = "Inmatningsövervakning är inte tillåten. Tillåt ”Clicksmith Engine” i Integritet och säkerhet.";
 "Engine not found inside the app bundle. Run scripts/install.sh." = "Motorn finns inte i appaketet. Kör scripts/install.sh.";
 "Allow “Clicksmith” in System Settings › General › Login Items so the engine can start at login." = "Tillåt ”Clicksmith” i Systeminställningar › Allmänt › Inloggningsobjekt så att motorn kan starta vid inloggning.";
+"Active profile" = "Aktiv profil";
+"1 button mapped" = "1 knapp kopplad";
+"%@ buttons mapped" = "%@ knappar kopplade";

@@ -13,6 +13,15 @@ Versions follow the `VERSION` file; release tags are `v` plus that version.
 - **Disk image:** the arrow now fades from copper to the icon's ember.
 - All icon art is drawn by `scripts/icon/make-icon.py`, so it can be regenerated at any size.
 
+### Main window
+
+- **Status first.** The Overview opens with one status card: your mouse drawn with the mapped buttons in copper, how many buttons are mapped, the mouse and connection, uptime, the active profile and Pause all. The separate Engine and Mice cards are gone.
+- **Mice in the sidebar**, like devices in Finder. Click one to open its buttons; disconnected mice are dimmed.
+- **Shortcuts as keycaps.** ⇧⌘3 is shown as three small keys everywhere a mapping is listed.
+- **Choosing an action is one click.** The mapping editor shows the five kinds of action as tiles instead of a menu.
+- **A glow for live moments.** The button being learned, and the new-mapping sheet while it listens, glow in the icon's ember colour, with a ring that stops under Reduce Motion.
+- Calmer cards (hairline edges) and a new empty state when no mouse is found.
+
 ## 2.0.0-rc.4
 
 Everything from the 2.1 hardening and 2.2 polish work, in one release candidate.

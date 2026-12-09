@@ -199,7 +199,6 @@
 "Last active: %@" = "Last active: %@";
 "In use" = "In use";
 "Engine" = "Engine";
-"Listening" = "Listening";
 "Uptime" = "Uptime";
 "Ready" = "Ready";
 "Recovered" = "Recovered";
@@ -211,7 +210,6 @@
 "Waiting for Input Monitoring permission" = "Waiting for Input Monitoring permission";
 "Waiting for a mouse" = "Waiting for a mouse";
 "Mice" = "Mice";
-"No mouse connected." = "No mouse connected.";
 "1 built-in device hidden · Show" = "1 built-in device hidden · Show";
 "%@ built-in devices hidden · Show" = "%@ built-in devices hidden · Show";
 "Emergency pause is on (⌃⌥⌘⎋). Mappings and button blocking are off." = "Emergency pause is on (⌃⌥⌘⎋). Mappings and button blocking are off.";
@@ -411,3 +409,6 @@
 "Input Monitoring is not granted. Allow “Clicksmith Engine” in Privacy & Security." = "Input Monitoring is not granted. Allow “Clicksmith Engine” in Privacy & Security.";
 "Engine not found inside the app bundle. Run scripts/install.sh." = "Engine not found inside the app bundle. Run scripts/install.sh.";
 "Allow “Clicksmith” in System Settings › General › Login Items so the engine can start at login." = "Allow “Clicksmith” in System Settings › General › Login Items so the engine can start at login.";
+"Active profile" = "Active profile";
+"1 button mapped" = "1 button mapped";
+"%@ buttons mapped" = "%@ buttons mapped";
