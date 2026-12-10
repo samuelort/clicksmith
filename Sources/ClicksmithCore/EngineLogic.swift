@@ -5,14 +5,25 @@ import Foundation
 /// One button the engine watches on a connected device for the current frontmost app.
 public struct WatchedButton: Hashable, Sendable {
     public let button: ButtonID
+    /// The plain press. `.nothing` when only press styles are set up.
     public let action: ButtonAction
     public let mappingID: UUID
+    /// 3.0: double press and hold. Empty means "fire on press", exactly as before 3.0.
+    public let styles: PressStyles
+    /// 3.0: with press styles the original click is blocked so it can't fire on every press;
+    /// when the user still wants it on a plain press, the engine clicks this button number again.
+    public let replayButton: Int?
 
-    public init(button: ButtonID, action: ButtonAction, mappingID: UUID) {
+    public init(button: ButtonID, action: ButtonAction, mappingID: UUID, styles: PressStyles = .empty,
+                replayButton: Int? = nil) {
         self.button = button
         self.action = action
         self.mappingID = mappingID
+        self.styles = styles
+        self.replayButton = replayButton
     }
+
+    public var usesStyles: Bool { !styles.isEmpty }
 }
 
 /// Resolves the active mapping table. Called on config load, device connect and app switch —
@@ -30,18 +41,45 @@ public struct CompiledConfig: Sendable {
     public func watched(for device: DeviceKey, bundleID: String?) -> [WatchedButton] {
         var result: [WatchedButton] = []
         for m in mappings where m.device.matches(device) {
-            guard let action = m.action(forBundleID: bundleID), action.firesOnPress, action.problem == nil else { continue }
-            result.append(WatchedButton(button: m.button, action: action, mappingID: m.id))
+            let b = effectiveBehavior(m, bundleID: bundleID)
+            guard b.isActive, b.problem == nil else { continue }
+            let press = b.press ?? ButtonAction(kind: .nothing)
+            guard b.usesStyles else {
+                result.append(WatchedButton(button: m.button, action: press, mappingID: m.id))
+                continue
+            }
+            // The original click comes back on a plain press unless the user blocked it.
+            let replay = (m.systemButtonNumber.map { $0 >= Self.firstStylableSystemButton } ?? false) && !press.blockOriginal
+                ? m.systemButtonNumber : nil
+            result.append(WatchedButton(button: m.button, action: press, mappingID: m.id, styles: b.styles,
+                                        replayButton: replay))
         }
         return result
     }
+
+    /// Left and right click never get press styles: blocking and replaying them would break
+    /// dragging and selecting everywhere.
+    public static let firstStylableSystemButton = 2
+
+    /// The mapping's behaviour, with press styles dropped where they can't apply.
+    public func effectiveBehavior(_ m: ButtonMapping, bundleID: String?) -> ButtonBehavior {
+        var b = m.behavior(forBundleID: bundleID)
+        if let n = m.systemButtonNumber, n < Self.firstStylableSystemButton { b.styles = .empty }
+        return b
+    }
+
+    public var pressTiming: PressTiming { PressTiming(settings) }
 
     /// CGEvent button numbers whose original action should be blocked while `bundleID` is frontmost.
     /// Left/right click are never included unless explicitly allowed.
     public func suppressedSystemButtons(bundleID: String?) -> Set<Int> {
         var set = Set<Int>()
         for m in mappings {
-            guard let n = m.systemButtonNumber, let a = m.action(forBundleID: bundleID), a.blockOriginal else { continue }
+            guard let n = m.systemButtonNumber else { continue }
+            let b = effectiveBehavior(m, bundleID: bundleID)
+            // 3.0: a button with press styles is always blocked; a plain press replays it when wanted.
+            let styled = b.usesStyles && b.problem == nil
+            guard styled || (b.press?.blockOriginal ?? false) else { continue }
             if n <= 1 && !settings.allowPrimaryButtonSuppression { continue }
             set.insert(n)
         }

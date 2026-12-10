@@ -28,3 +28,16 @@ Input Monitoring is not granted. Allow “Clicksmith Engine” in Privacy & Secu
 Engine not found inside the app bundle. Run scripts/install.sh.
 Allow “Clicksmith” in System Settings › General › Login Items so the engine can start at login.
 app
+Hold as modifier keys
+Hold and swipe
+Action ring
+Long press
+Swipe up
+Swipe down
+Swipe left
+Swipe right
+Choose what a long press does.
+Choose at least one modifier key to hold.
+Choose an action for at least one swipe direction.
+Add at least two actions to the ring.
+The ring holds at most eight actions.

@@ -9,6 +9,8 @@ final class DeviceState {
     let name: String
     let builtIn: Bool
     let infoID: String
+    /// Stable number for this connection, so press styles keep two mice apart.
+    let slot: Int
     /// True while an input-report callback is registered.
     var listening = false
     let buffer: UnsafeMutablePointer<UInt8>
@@ -19,7 +21,9 @@ final class DeviceState {
     var tracker = VolatilityTracker()
     weak var service: InputService?
 
-    init(device: IOHIDDevice, key: DeviceKey, name: String, builtIn: Bool, infoID: String, service: InputService) {
+    init(device: IOHIDDevice, key: DeviceKey, name: String, builtIn: Bool, infoID: String, slot: Int,
+         service: InputService) {
+        self.slot = slot
         self.device = device
         self.key = key
         self.name = name
@@ -102,6 +106,9 @@ final class InputService: @unchecked Sendable {
                                        repeatGuardMs: EngineSettings().duplicateGuardMs, diagnostic: false,
                                        suppressedButtons: [])
     private var snapshot = InputSnapshot()
+    private var nextSlot = 1
+    /// Fires when a press style's double-press window or hold time ends (see `PressDispatcher.tick`).
+    private var styleTimer: CFRunLoopTimer?
 
     // Learning
     private var learnRequest: LearnRequest?
@@ -155,9 +162,13 @@ final class InputService: @unchecked Sendable {
         }
     }
 
-    /// Removes the event tap before the process exits. Waits at most one second.
+    /// Removes the event tap before the process exits, and lets go of any modifier keys a held
+    /// button is pressing. Waits at most one second.
     func shutdown() {
-        thread.sync(timeout: 1) { self.suppressor.remove() }
+        thread.sync(timeout: 1) {
+            self.dispatcher.cancelStyles()
+            self.suppressor.remove()
+        }
     }
 
     // MARK: - HID (input thread)
@@ -222,7 +233,9 @@ final class InputService: @unchecked Sendable {
                               transport: transport, declaredButtons: declared,
                               connected: true, lastConnected: Date(), builtIn: builtIn)
 
-        let state = DeviceState(device: device, key: key, name: name, builtIn: builtIn, infoID: info.id, service: self)
+        let state = DeviceState(device: device, key: key, name: name, builtIn: builtIn, infoID: info.id,
+                                slot: nextSlot, service: self)
+        nextSlot += 1
         state.watched = context.compiled.watched(for: key, bundleID: context.bundleID)
         devices[id] = state
         deviceInfos[info.id] = info
@@ -236,6 +249,8 @@ final class InputService: @unchecked Sendable {
         guard let s = devices[id] else { return }
         if s.listening { IOHIDDeviceRegisterInputReportCallback(device, s.buffer, s.length, nil, nil) }
         s.listening = false
+        dispatcher.cancelStyles(device: s.slot)
+        scheduleStyleTimer()
         devices[id] = nil
         if !devices.values.contains(where: { $0.key == s.key }) {
             deviceInfos[s.infoID]?.connected = false
@@ -296,11 +311,44 @@ final class InputService: @unchecked Sendable {
 
         if learnRequest != nil {
             learnObserve(s, rid: rid, report: report, prev: prev, n: n)
-        } else if dispatcher.handle(s.watched, reportID: rid, report: report, previous: prev, count: n,
-                                    now: DispatchTime.now().uptimeNanoseconds), diagnostic {
-            recordLatency(since: t0)
+        } else {
+            let fired = dispatcher.handle(s.watched, device: s.slot, reportID: rid, report: report, previous: prev,
+                                          count: n, now: DispatchTime.now().uptimeNanoseconds)
+            if fired {
+                if diagnostic { recordLatency(since: t0) }
+                scheduleStyleTimer()
+            }
         }
         memcpy(prev, report, n)
+    }
+
+    // MARK: - Press-style timer (input thread)
+
+    /// Points the timer at the dispatcher's next deadline, or parks it far in the future.
+    private func scheduleStyleTimer() {
+        guard let deadline = dispatcher.nextDeadline else {
+            if let t = styleTimer { CFRunLoopTimerSetNextFireDate(t, CFAbsoluteTimeGetCurrent() + 1e8) }
+            return
+        }
+        let t: CFRunLoopTimer
+        if let existing = styleTimer {
+            t = existing
+        } else {
+            // Repeating with a huge interval so it is never invalidated; the fire date is set by hand.
+            t = CFRunLoopTimerCreateWithHandler(kCFAllocatorDefault, CFAbsoluteTimeGetCurrent() + 1e8, 1e8, 0, 0) { [weak self] _ in
+                self?.styleTimerFired()
+            }
+            CFRunLoopAddTimer(thread.cfRunLoop, t, .commonModes)
+            styleTimer = t
+        }
+        let now = DispatchTime.now().uptimeNanoseconds
+        let delay = deadline > now ? Double(deadline - now) / 1e9 : 0
+        CFRunLoopTimerSetNextFireDate(t, CFAbsoluteTimeGetCurrent() + delay)
+    }
+
+    private func styleTimerFired() {
+        dispatcher.tick(now: DispatchTime.now().uptimeNanoseconds)
+        scheduleStyleTimer()
     }
 
     private func recordLatency(since t0: UInt64) {
@@ -318,7 +366,9 @@ final class InputService: @unchecked Sendable {
         }
         context = new
         dispatcher.active = new.active
+        dispatcher.timing = new.compiled.pressTiming
         dispatcher.setRepeatGuard(ms: new.repeatGuardMs)
+        scheduleStyleTimer()
         for (_, s) in devices { s.watched = new.compiled.watched(for: s.key, bundleID: new.bundleID) }
         updateAllListening()
         suppressor.update(new.active ? new.suppressedButtons : [])
@@ -328,6 +378,8 @@ final class InputService: @unchecked Sendable {
     // MARK: - Learning (input thread)
 
     private func beginLearningOnInput(_ req: LearnRequest) {
+        dispatcher.cancelStyles()
+        scheduleStyleTimer()
         learnRequest = req
         learned = []
         learner = ButtonLearner()

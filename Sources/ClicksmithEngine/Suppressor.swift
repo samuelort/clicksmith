@@ -1,6 +1,20 @@
 import CoreGraphics
 import Foundation
 
+/// Marks events the engine posts itself (3.0: a replayed click, held modifier keys), so the
+/// suppression tap lets them through. Stored in the event's source user data field.
+enum SyntheticEvent {
+    static let marker: Int64 = 0x436C_6B73   // "Clks"
+
+    static func mark(_ event: CGEvent) {
+        event.setIntegerValueField(.eventSourceUserData, value: marker)
+    }
+
+    static func isMarked(_ event: CGEvent) -> Bool {
+        event.getIntegerValueField(.eventSourceUserData) == marker
+    }
+}
+
 /// Blocks the original action of standard buttons (Back, Forward, Middle…) when a mapping
 /// asks for it. The tap only exists while such a mapping is active. If the engine exits or
 /// crashes, the tap disappears and the mouse behaves normally again.
@@ -76,6 +90,7 @@ private let suppressorCallback: CGEventTapCallBack = { _, type, event, userInfo 
         s.reenable()
         return Unmanaged.passUnretained(event)
     }
+    if SyntheticEvent.isMarked(event) { return Unmanaged.passUnretained(event) }
     let button = event.getIntegerValueField(.mouseEventButtonNumber)
     return s.suppressed.contains(button) ? nil : Unmanaged.passUnretained(event)
 }

@@ -28,6 +28,14 @@ The two threads share no mutable state: the main thread builds an `InputContext`
 
 `CompiledConfig` pre-resolves mappings by physical device and frontmost bundle ID. App switches only rebuild watched lists when entering/leaving a profile that has overrides.
 
+## Press styles (3.0)
+
+A button whose mapping has `styles` (double press, long press, hold as modifier keys, hold and swipe, action ring) skips the fire-on-press path. `PressDispatcher` hands its presses and releases to a `PressStyleMachine` (ClicksmithCore, pure logic) keyed by device slot and button. Timed decisions run in `PressDispatcher.tick`, driven by one run-loop timer on the input thread that `InputService` points at `nextDeadline` after every styled event. A machine keeps the configuration it started with until it is idle, so an app switch mid-hold can't strand a modifier key; pausing, a disconnect, learning and shutdown call `cancelStyles`, which releases held modifiers and closes the ring.
+
+Standard buttons with press styles are always in the suppression set; a plain press replays the original click (`ActionPoster.replayClick`) unless the user blocked it. Events the engine posts for this are marked in `eventSourceUserData` (`SyntheticEvent`) so the tap lets them through. Left and right click never get press styles.
+
+The pointer is read with `CGEvent(source: nil).location` only on press and release of swipe and ring buttons. The ring is drawn by `ActionRing` on the engine's main thread (a non-activating panel, Liquid Glass on macOS 26); it highlights with the same `PointerGeometry.ringSlot` the input thread uses to decide, so what lights up is what fires.
+
 ## Device policy
 
 All pointing devices can be enumerated for the UI. Input report callbacks are attached to external mice, and to built-in devices only when a mapping/learning operation needs them. This avoids spending CPU on trackpad motion that Clicksmith does not use.

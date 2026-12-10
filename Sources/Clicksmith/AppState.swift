@@ -150,7 +150,7 @@ final class AppState: ObservableObject {
         update { c in
             for i in c.mappings.indices { c.mappings[i].overrides.removeAll { $0.bundleID == bundleID } }
             // A mapping with neither a default nor overrides left does nothing; drop it.
-            c.mappings.removeAll { $0.defaultAction == nil && $0.overrides.isEmpty }
+            c.mappings.removeAll { $0.defaultAction == nil && ($0.styles?.isEmpty ?? true) && $0.overrides.isEmpty }
         }
     }
 

@@ -88,6 +88,7 @@ struct MappingEditor: View {
     @Local private var m: ButtonMapping
     @Local private var hasDefault: Bool
     @Local private var defaultAction: ButtonAction
+    @Local private var defaultStyles: PressStyles
     @Local private var showAdvanced = false
     let isNew: Bool
     var onDone: (() -> Void)?
@@ -96,6 +97,7 @@ struct MappingEditor: View {
         _m = Local(wrappedValue: mapping)
         _hasDefault = Local(wrappedValue: mapping.defaultAction != nil)
         _defaultAction = Local(wrappedValue: mapping.defaultAction ?? ButtonAction(kind: .shortcut))
+        _defaultStyles = Local(wrappedValue: mapping.styles ?? .empty)
         self.isNew = isNew
         self.onDone = onDone
     }
@@ -136,6 +138,15 @@ struct MappingEditor: View {
                 }
 
                 Section {
+                    PressStylesEditor(styles: $defaultStyles, systemButtonNumber: m.systemButtonNumber)
+                } header: {
+                    Text("Press styles")
+                } footer: {
+                    Text("Double press and hold work everywhere, except in apps below that have their own. Timing is in Settings › General.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+
+                Section {
                     ForEach($m.overrides) { $o in
                         HStack(alignment: .top, spacing: 10) {
                             Image(nsImage: AppIcons.appIcon(bundleID: o.bundleID)).resizable().frame(width: 28, height: 28)
@@ -152,6 +163,15 @@ struct MappingEditor: View {
                                     .help("Remove \(o.appName)")
                                 }
                                 ActionEditor(action: $o.action, systemButtonNumber: m.systemButtonNumber)
+                                DisclosureGroup {
+                                    PressStylesEditor(styles: Binding(get: { o.styles ?? .empty }, set: { o.styles = $0 }),
+                                                      systemButtonNumber: m.systemButtonNumber)
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Text("Press styles in \(o.appName)").font(.callout)
+                                        PressStyleBadges(styles: o.styles)
+                                    }
+                                }
                             }
                         }
                         .padding(.vertical, 4)
@@ -224,7 +244,11 @@ struct MappingEditor: View {
         var actions = m.overrides.map(\.action)
         if hasDefault { actions.append(defaultAction) }
         if let problem = actions.compactMap(\.localizedProblem).first { return problem }
-        if !hasDefault && m.overrides.isEmpty { return String(localized: "Choose an action for all apps or add at least one app.") }
+        let styles = [defaultStyles] + m.overrides.compactMap(\.styles)
+        if let problem = styles.compactMap(\.localizedProblem).first { return problem }
+        if !hasDefault && defaultStyles.isEmpty && m.overrides.isEmpty {
+            return String(localized: "Choose an action for all apps or add at least one app.")
+        }
         let ids = m.overrides.map(\.bundleID)
         if Set(ids).count != ids.count { return String(localized: "Each app can only appear once per button.") }
         return nil
@@ -240,6 +264,11 @@ struct MappingEditor: View {
         var result = m
         result.label = result.label.trimmingCharacters(in: .whitespaces)
         result.defaultAction = hasDefault ? defaultAction : nil
+        // Nothing set up is saved as no press styles, so files stay as they were before 3.0.
+        result.styles = defaultStyles.isEmpty ? nil : defaultStyles
+        for i in result.overrides.indices where result.overrides[i].styles?.isEmpty ?? false {
+            result.overrides[i].styles = nil
+        }
         state.upsert(result)
         if state.saveError == nil { close() }
     }

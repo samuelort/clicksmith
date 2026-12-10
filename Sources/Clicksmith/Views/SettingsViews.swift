@@ -60,6 +60,22 @@ struct GeneralSettingsView: View {
             }
 
             Section {
+                Stepper(value: Binding(get: { s.doublePressMs }, set: { v in state.update { $0.settings.doublePressMs = v } }),
+                        in: 150...800, step: 50) {
+                    LabeledContent("Double press within", value: "\(s.doublePressMs) ms")
+                }
+                Stepper(value: Binding(get: { s.holdMs }, set: { v in state.update { $0.settings.holdMs = v } }),
+                        in: 200...1500, step: 50) {
+                    LabeledContent("Hold for", value: "\(s.holdMs) ms")
+                }
+            } header: {
+                Text("Press styles")
+            } footer: {
+                Text("A shorter double-press time makes single presses react sooner. The hold time is when a long press fires and the action ring opens.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            Section {
                 Toggle("Emergency pause shortcut ⌃⌥⌘⎋", isOn: Binding(
                     get: { s.emergencyHotKeyEffective },
                     set: { v in state.update { $0.settings.emergencyHotKeyEnabled = v } }))
