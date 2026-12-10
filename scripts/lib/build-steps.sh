@@ -144,6 +144,8 @@ cs_icons() {
   cs__layered_icon || return 1
   # Translations (English, Swedish). Plain .lproj folders, so no Xcode is needed.
   cp -R Resources/Localization/*.lproj "$CS_APP/Contents/Resources/" || return 1
+  # 3.0: the engine draws the action ring, which names media keys in the user's language.
+  cp -R Resources/Localization/*.lproj "$CS_ENGINE/Contents/Resources/" || return 1
 }
 
 # macOS 26 layered icon (Liquid Glass) from Resources/AppIcon.icon. Needs actool from Xcode 26;

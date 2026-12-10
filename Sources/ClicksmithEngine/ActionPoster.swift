@@ -14,6 +14,57 @@ final class ActionPoster: ActionPerforming {
         return p
     }()
 
+    // MARK: 3.0 press styles
+
+    /// Clicks a standard button again at the pointer, marked so the suppression tap lets it through.
+    func replayClick(button: Int) {
+        let location = CGEvent(source: nil)?.location ?? .zero
+        let mouseButton = CGMouseButton(rawValue: UInt32(button)) ?? .center
+        for type in [CGEventType.otherMouseDown, .otherMouseUp] {
+            guard let e = CGEvent(mouseEventSource: eventSource, mouseType: type, mouseCursorPosition: location,
+                                  mouseButton: mouseButton) else { continue }
+            e.setIntegerValueField(.mouseEventButtonNumber, value: Int64(button))
+            SyntheticEvent.mark(e)
+            e.post(tap: .cghidEventTap)
+        }
+    }
+
+    /// Modifier keys that are down because a button is held. Kept so they all come up together.
+    private var heldModifiers = CGEventFlags()
+
+    /// Presses or releases modifier keys as flags-changed events, the way a keyboard does.
+    func setModifiers(_ keys: ModifierKeys, down: Bool) {
+        let keysAndFlags: [(Bool, CGKeyCode, CGEventFlags)] = [
+            (keys.control, CGKeyCode(kVK_Control), .maskControl),
+            (keys.option, CGKeyCode(kVK_Option), .maskAlternate),
+            (keys.shift, CGKeyCode(kVK_Shift), .maskShift),
+            (keys.command, CGKeyCode(kVK_Command), .maskCommand)
+        ]
+        for (on, code, flag) in keysAndFlags where on {
+            if down { heldModifiers.insert(flag) } else { heldModifiers.remove(flag) }
+            guard let e = CGEvent(keyboardEventSource: eventSource, virtualKey: code, keyDown: down) else { continue }
+            e.type = .flagsChanged
+            e.flags = heldModifiers
+            SyntheticEvent.mark(e)
+            e.post(tap: .cghidEventTap)
+        }
+    }
+
+    func pointerLocation() -> PointerPosition {
+        let p = CGEvent(source: nil)?.location ?? .zero
+        return PointerPosition(x: Double(p.x), y: Double(p.y))
+    }
+
+    func showRing(token: Int, items: [ButtonAction], at: PointerPosition) {
+        onMain { ActionRing.shared.show(token: token, items: items, at: at) }
+    }
+
+    func hideRing(token: Int, chosen: Int?) {
+        onMain { ActionRing.shared.hide(token: token, chosen: chosen) }
+    }
+
+    // MARK: Actions
+
     func perform(_ action: ButtonAction) {
         switch action.kind {
         case .shortcut:

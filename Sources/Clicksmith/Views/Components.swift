@@ -402,6 +402,7 @@ struct MappingActionsView: View {
             if let d = mapping.defaultAction {
                 ShortcutBadge(text: d.localizedDisplay).help("Everywhere: \(d.localizedDisplay)")
             }
+            PressStyleBadges(styles: mapping.styles)
             ForEach(Array(overrides.prefix(2))) { o in
                 AppChip(bundleID: o.bundleID, appName: o.appName, action: o.action)
             }
@@ -409,7 +410,7 @@ struct MappingActionsView: View {
                 Text(verbatim: "+\(overrides.count - 2)").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                     .accessibilityLabel("\((overrides.count - 2).formatted()) more apps")
             }
-            if mapping.defaultAction == nil && overrides.isEmpty {
+            if mapping.defaultAction == nil && (mapping.styles?.isEmpty ?? true) && overrides.isEmpty {
                 Text("No action").font(.callout).foregroundStyle(.secondary)
             }
         }
@@ -423,7 +424,8 @@ func scopeText(_ m: ButtonMapping) -> String {
     if !m.enabled { return String(localized: "Off") }
     let apps = m.overrides.filter(\.enabled)
     let count = apps.count.formatted()
-    switch (m.defaultAction != nil, apps.count) {
+    let everywhere = m.defaultAction != nil || !(m.styles?.isEmpty ?? true)
+    switch (everywhere, apps.count) {
     case (true, 0): return String(localized: "Everywhere")
     case (true, 1): return String(localized: "Everywhere · different in \(apps[0].appName)")
     case (true, _): return String(localized: "Everywhere · different in \(count) apps")

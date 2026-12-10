@@ -3,6 +3,25 @@
 The Windows app keeps its own changelog in `windows/docs/CHANGELOG.md`.
 Versions follow the `VERSION` file; release tags are `v` plus that version.
 
+## 3.0.0-beta.1
+
+The first 3.0 preview, built on 2.0 RC 5: press styles. 2.0 final is still to come; this beta is for trying the new features.
+
+### Press styles
+
+One button, several meanings. Every mapping (and every app override) can add, next to the plain press:
+
+- **Double press.** Press twice quickly for a second action. A single press then waits for the double-press time (300 ms by default) before it fires.
+- **When held**, one of:
+  - **Long press:** a second action once the button has been held for the hold time (400 ms by default).
+  - **Hold as modifier keys:** ⌃ ⌥ ⇧ ⌘ stay down while the button is held, so hold Back and click for a ⌘-click. A quick tap is still the plain press.
+  - **Hold and swipe:** hold, move the mouse up, down, left or right and let go. New swipes start with Mission Control, app windows and moving between Spaces.
+  - **Action ring:** after the hold time a ring of up to eight actions opens at the pointer, drawn in Liquid Glass on macOS 26. Point at one and let go; let go in the middle to cancel.
+- Buttons with press styles show small badges in the main window. Timing lives in Settings › General › Press styles.
+- Standard buttons (middle, back, forward) with press styles have their normal click blocked so it can't fire on every press; a plain press clicks it again unless you chose to block it. Left and right click never get press styles.
+- Safety: held modifier keys are released when mappings pause, the mouse disconnects, learning starts or the engine quits. A gesture keeps its settings until you let go, even if the front app changes mid-hold.
+- Config: new optional `styles` on mappings and app overrides, and `doublePressMs` / `holdMs` in settings. Files from 2.0 load unchanged; 2.0 ignores the new fields.
+
 ## 2.0.0-rc.5
 
 The premium look: the Glöd icon, a status-first main window, and polish for first run, settings and the menu bar.

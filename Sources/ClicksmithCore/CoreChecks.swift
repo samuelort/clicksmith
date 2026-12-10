@@ -223,6 +223,31 @@ public enum CoreChecks {
         check("open app: traversal refused", !AppLocationPolicy.isAllowed(path: "/Applications/../tmp/Evil.app", home: "/Users/a"))
         check("open app: non-app refused", !AppLocationPolicy.isAllowed(path: "/Applications/script.sh", home: "/Users/a"))
 
+        // --- 3.0: press styles ---
+        final class Recorder: ActionPerforming {
+            var fired: [ButtonAction] = []
+            func perform(_ action: ButtonAction) { fired.append(action) }
+        }
+        let rec = Recorder()
+        let styled = PressDispatcher(performer: rec, repeatGuardMs: 50)
+        styled.timing = PressTiming(doublePressMs: 300, holdMs: 400)
+        let shot = ButtonAction.sending(.screenshot)
+        let plain = ButtonAction(kind: .mediaKey, mediaKey: .playPause)
+        let sw = [WatchedButton(button: back, action: plain, mappingID: UUID(), styles: PressStyles(doublePress: shot))]
+        let ms: UInt64 = 1_000_000
+        let up: [UInt8] = [1, 0, 0], dn: [UInt8] = [1, 0x08, 0]
+        styled.handle(sw, reportID: 1, report: dn, previous: up, now: 0)
+        styled.handle(sw, reportID: 1, report: up, previous: dn, now: 60 * ms)
+        check("press styles: single press waits", rec.fired.isEmpty && styled.nextDeadline == 360 * ms)
+        styled.tick(now: 360 * ms)
+        check("press styles: single press fires after the window", rec.fired == [plain])
+        styled.handle(sw, reportID: 1, report: dn, previous: up, now: 1000 * ms)
+        styled.handle(sw, reportID: 1, report: up, previous: dn, now: 1060 * ms)
+        styled.handle(sw, reportID: 1, report: dn, previous: up, now: 1200 * ms)
+        check("press styles: double press fires", rec.fired == [plain, shot])
+        check("ring: top slot", PointerGeometry.ringSlot(dx: 0, dyUp: 60, count: 6, deadZone: 28) == 0)
+        check("ring: centre cancels", PointerGeometry.ringSlot(dx: 3, dyUp: 3, count: 6, deadZone: 28) == nil)
+
         return r
     }
 }

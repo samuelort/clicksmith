@@ -304,14 +304,20 @@ public struct AppOverride: Codable, Hashable, Identifiable, Sendable {
     public var appName: String
     public var action: ButtonAction
     public var enabled: Bool
+    /// 3.0: double press and hold in this app. nil = none (and what files before 3.0 contain).
+    public var styles: PressStyles?
 
-    public init(id: UUID = UUID(), bundleID: String, appName: String, action: ButtonAction, enabled: Bool = true) {
+    public init(id: UUID = UUID(), bundleID: String, appName: String, action: ButtonAction, enabled: Bool = true,
+                styles: PressStyles? = nil) {
         self.id = id
         self.bundleID = bundleID
         self.appName = appName
         self.action = action
         self.enabled = enabled
+        self.styles = styles
     }
+
+    public var behavior: ButtonBehavior { ButtonBehavior(press: action, styles: styles ?? PressStyles.empty) }
 }
 
 public struct ButtonMapping: Codable, Hashable, Identifiable, Sendable {
@@ -326,10 +332,13 @@ public struct ButtonMapping: Codable, Hashable, Identifiable, Sendable {
     public var defaultAction: ButtonAction?
     public var overrides: [AppOverride]
     public var enabled: Bool
+    /// 3.0: double press and hold everywhere (with `defaultAction` as the plain press).
+    /// nil = none (and what files before 3.0 contain).
+    public var styles: PressStyles?
 
     public init(id: UUID = UUID(), device: DeviceKey, deviceName: String, button: ButtonID, label: String,
                 systemButtonNumber: Int? = nil, defaultAction: ButtonAction?, overrides: [AppOverride] = [],
-                enabled: Bool = true) {
+                enabled: Bool = true, styles: PressStyles? = nil) {
         self.id = id
         self.device = device
         self.deviceName = deviceName
@@ -339,6 +348,7 @@ public struct ButtonMapping: Codable, Hashable, Identifiable, Sendable {
         self.defaultAction = defaultAction
         self.overrides = overrides
         self.enabled = enabled
+        self.styles = styles
     }
 
     /// Effective action for the given frontmost app. Exact bundle ID wins, then global.
@@ -347,6 +357,20 @@ public struct ButtonMapping: Codable, Hashable, Identifiable, Sendable {
             return o.action
         }
         return defaultAction
+    }
+
+    /// 3.0: the full behaviour (plain press and press styles) for the given frontmost app.
+    /// An enabled app override replaces the default as a whole, press styles included.
+    public func behavior(forBundleID bundleID: String?) -> ButtonBehavior {
+        if let bundleID, let o = overrides.first(where: { $0.enabled && $0.bundleID == bundleID }) {
+            return o.behavior
+        }
+        return ButtonBehavior(press: defaultAction, styles: styles ?? PressStyles.empty)
+    }
+
+    /// Does any context of this mapping use press styles?
+    public var usesPressStyles: Bool {
+        !(styles?.isEmpty ?? true) || overrides.contains { !($0.styles?.isEmpty ?? true) }
     }
 }
 
@@ -365,6 +389,9 @@ public struct EngineSettings: Codable, Hashable, Sendable {
     public var showMenuBarIcon: Bool
     public var showDockIcon: Bool
     public var showBuiltInDevices: Bool
+    /// 3.0 press styles: longest gap for a double press, and how long a hold takes.
+    public var doublePressMs: Int
+    public var holdMs: Int
 
     public init() {
         paused = false
@@ -380,6 +407,8 @@ public struct EngineSettings: Codable, Hashable, Sendable {
         showMenuBarIcon = true
         showDockIcon = false
         showBuiltInDevices = false
+        doublePressMs = 300
+        holdMs = 400
     }
 
     public var diagnosticModeActive: Bool {
@@ -407,6 +436,8 @@ public struct EngineSettings: Codable, Hashable, Sendable {
         showMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showMenuBarIcon) ?? d.showMenuBarIcon
         showDockIcon = try c.decodeIfPresent(Bool.self, forKey: .showDockIcon) ?? d.showDockIcon
         showBuiltInDevices = try c.decodeIfPresent(Bool.self, forKey: .showBuiltInDevices) ?? d.showBuiltInDevices
+        doublePressMs = try c.decodeIfPresent(Int.self, forKey: .doublePressMs) ?? d.doublePressMs
+        holdMs = try c.decodeIfPresent(Int.self, forKey: .holdMs) ?? d.holdMs
     }
 }
 
