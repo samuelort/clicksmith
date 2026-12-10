@@ -3,7 +3,9 @@
 The Windows app keeps its own changelog in `windows/docs/CHANGELOG.md`.
 Versions follow the `VERSION` file; release tags are `v` plus that version.
 
-## 3.0 (in progress, not released)
+## 3.0.0-beta.1
+
+The first 3.0 preview, built on 2.0 RC 5: press styles. 2.0 final is still to come; this beta is for trying the new features.
 
 ### Press styles
 
