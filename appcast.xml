@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='utf-8'?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+  <channel>
+    <title>Clicksmith</title>
+    <link>https://github.com/samuelort/clicksmith</link>
+    <description>Updates for Clicksmith for Mac</description>
+    <language>en</language>
+    <item>
+      <title>Clicksmith 3.0 Beta 3</title>
+      <pubDate>Mon, 14 Dec 2026 11:05:23 GMT</pubDate>
+      <sparkle:version>50</sparkle:version>
+      <sparkle:shortVersionString>3.0 Beta 3</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <link>https://github.com/samuelort/clicksmith/releases/tag/v3.0.0-beta.3</link>
+      <description sparkle:format="markdown">The first version that updates itself. Same features as Beta 2; this build carries the update key and is signed with Clicksmith's own certificate.
+
+- **Install this one by hand** (drag it into Applications) and give the engine its two permissions one last time. From here on, **Check for Updates…** installs new versions for you, keeps your mappings and permissions, and restarts the engine.
+- Signed with the stable "Clicksmith Release Signing" certificate instead of ad-hoc, so macOS recognises the engine after updates. Gatekeeper still asks for **Open Anyway** on a fresh download, as before.
+- `docs/RELEASING.md`: how to ship a version, what releases depend on, a new Mac, and recovering lost keys. `setup-updates.sh` now refuses to make a second update key.</description>
+      <enclosure url="https://github.com/samuelort/clicksmith/releases/download/v3.0.0-beta.3/Clicksmith-3.0.0-beta.3.dmg" length="10372305" type="application/octet-stream" sparkle:edSignature="9pKmm/7gBo+q4VO4aYbX6NtTxyIU5zkI6EY+c6zsgC9eV0aLiyyeVCmZrTI385bcoDzuDMXXvZ6hsO1wwxRxBg==" />
+    </item>
+  </channel>
+</rss>
