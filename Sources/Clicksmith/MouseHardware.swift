@@ -50,7 +50,7 @@ enum MouseRegistry {
     /// A plain-text description of the connected mice's HID interfaces: what reports they
     /// declare, their sizes and the raw report descriptor. For working out what a mouse
     /// supports (battery, lighting) without sending it anything. Contains no input.
-    static func report(for mice: [DeviceInfo]) -> String {
+    static func report(for mice: [DeviceInfo], extra: [String] = []) -> String {
         var lines: [String] = ["Clicksmith mouse report", "Version \(ClicksmithInfo.version), \(ProcessInfo.processInfo.operatingSystemVersionString)", ""]
         let keys = mice.map(\.key)
         forEachHIDDevice { s in
@@ -74,6 +74,7 @@ enum MouseRegistry {
             lines.append("")
         }
         if lines.count == 3 { lines.append("No connected mouse found in the I/O Registry.") }
+        lines.append(contentsOf: extra)
         return lines.joined(separator: "\n")
     }
 
@@ -95,15 +96,18 @@ final class BatteryWatcher {
 
     /// Levels for the connected mice, keyed by `DeviceInfo.id`. Scans at most once a minute,
     /// or at once when the set of mice changes.
-    func levels(for mice: [DeviceInfo], settings: EngineSettings, previous: [String: Int]) -> [String: Int] {
+    /// `bluetooth` holds levels read over Bluetooth by mouse name, used when macOS has none.
+    func levels(for mice: [DeviceInfo], settings: EngineSettings, previous: [String: Int],
+                bluetooth: [String: Int] = [:], force: Bool = false) -> [String: Int] {
         let ids = mice.map(\.id)
-        if ids == lastDeviceIDs, let lastScan, Date().timeIntervalSince(lastScan) < 60 { return previous }
+        if !force, ids == lastDeviceIDs, let lastScan, Date().timeIntervalSince(lastScan) < 60 { return previous }
         lastDeviceIDs = ids
         lastScan = Date()
         let records = MouseRegistry.batteries()
         var result: [String: Int] = [:]
         for d in mice {
-            guard let percent = BatteryMatcher.level(for: d.key, in: records) else { continue }
+            guard let percent = BatteryMatcher.level(for: d.key, in: records)
+                    ?? BatteryMatcher.level(forName: d.name, in: bluetooth) else { continue }
             result[d.id] = percent
             var alert = alerts[d.id] ?? LowBatteryAlert()
             if alert.update(percent: percent, threshold: settings.lowBatteryPercent), settings.lowBatteryWarning {

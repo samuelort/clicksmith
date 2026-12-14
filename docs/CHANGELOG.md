@@ -3,6 +3,11 @@
 The Windows app keeps its own changelog in `windows/docs/CHANGELOG.md`.
 Versions follow the `VERSION` file; release tags are `v` plus that version.
 
+## 3.0 (next beta, not released)
+
+- **Battery over Bluetooth.** Mice whose level macOS doesn't show (such as the Rival 3 Wireless Gen 2) are read through the standard Bluetooth Battery Service. macOS asks once for Bluetooth permission, only when a Bluetooth mouse is connected. Read only: nothing is sent to the mouse.
+- **Mouse report** now also lists the Bluetooth services and characteristics a mouse offers, to see whether lighting can be controlled.
+
 ## 3.0.0-beta.3
 
 The first version that updates itself. Same features as Beta 2; this build carries the update key and is signed with Clicksmith's own certificate.

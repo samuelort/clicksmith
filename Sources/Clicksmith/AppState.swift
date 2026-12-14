@@ -73,6 +73,8 @@ final class AppState: ObservableObject {
     /// 3.0: battery level of connected wireless mice, by `DeviceInfo.id`, when macOS knows it.
     @Published private(set) var batteries: [String: Int] = [:]
     private let batteryWatcher = BatteryWatcher()
+    /// Reads the Battery Service of Bluetooth mice when macOS doesn't show their level.
+    let bluetoothBattery = BluetoothBattery()
 
     let engine = EngineController()
     private var timer: Timer?
@@ -84,6 +86,7 @@ final class AppState: ObservableObject {
             let reason = "\(error)"
             configLoadError = String(localized: "\(reason) Your existing file was left untouched; saving will replace it.")
         }
+        bluetoothBattery.onChange = { [weak self] in self?.refreshBatteries(force: true) }
         refreshStatus()
         observeEngine()
         // The engine announces every status change; this slow timer only catches a crashed engine.
@@ -207,7 +210,17 @@ final class AppState: ObservableObject {
         if running != engineRunning { engineRunning = running }
         let installed = engine.isInstalled
         if installed != engineInstalled { engineInstalled = installed }
-        let levels = batteryWatcher.levels(for: connectedMice, settings: config.settings, previous: batteries)
+        refreshBatteries(force: false)
+    }
+
+    func refreshBatteries(force: Bool) {
+        let mice = connectedMice
+        // Bluetooth is only touched (and its permission asked for) when a Bluetooth mouse is connected.
+        if mice.contains(where: { ($0.transport ?? "").localizedCaseInsensitiveContains("Bluetooth") }) {
+            bluetoothBattery.refresh()
+        }
+        let levels = batteryWatcher.levels(for: mice, settings: config.settings, previous: batteries,
+                                           bluetooth: bluetoothBattery.levels, force: force)
         if levels != batteries { batteries = levels }
     }
 

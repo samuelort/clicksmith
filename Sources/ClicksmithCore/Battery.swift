@@ -42,6 +42,18 @@ public enum BatteryMatcher {
         let levels = Set(model.map(\.percent))
         return levels.count == 1 ? levels.first : nil
     }
+
+    /// The level read over Bluetooth for a mouse named `name`. Bluetooth knows mice only by
+    /// name: an exact match (ignoring case) first, then the one name that contains the other.
+    public static func level(forName name: String, in byName: [String: Int]) -> Int? {
+        let wanted = name.lowercased()
+        if let exact = byName.first(where: { $0.key.lowercased() == wanted }) { return exact.value }
+        let close = byName.filter { k, _ in
+            let key = k.lowercased()
+            return !key.isEmpty && (key.contains(wanted) || wanted.contains(key))
+        }
+        return close.count == 1 ? close.first?.value : nil
+    }
 }
 
 /// Decides when to warn about a low battery: once when the level drops to the threshold, and

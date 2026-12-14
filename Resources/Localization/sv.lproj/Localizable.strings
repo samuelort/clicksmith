@@ -465,7 +465,7 @@
 "Copy Mouse Report" = "Kopiera musrapport";
 "Copied" = "Kopierad";
 "Mouse hardware" = "Musens hårdvara";
-"Describes what your mice declare to macOS (report sizes, battery, raw descriptor), read without sending them anything. Helps add support for battery and lighting. Contains no button presses." = "Beskriver vad dina möss uppger för macOS (rapportstorlekar, batteri, rå beskrivning), läst utan att något skickas till dem. Hjälper till att lägga till stöd för batteri och belysning. Innehåller inga knapptryck.";
+"Describes what your mice declare to macOS and over Bluetooth (report sizes, battery, raw descriptor, services), read without sending them anything. Helps add support for battery and lighting. Contains no button presses." = "Beskriver vad dina möss uppger för macOS och via Bluetooth (rapportstorlekar, batteri, rå beskrivning, tjänster), läst utan att något skickas till dem. Hjälper till att lägga till stöd för batteri och belysning. Innehåller inga knapptryck.";
 "%@ is running low" = "%@ börjar få slut på batteri";
 "Battery at %@. Charge it soon so your buttons keep working." = "Batteriet är på %@. Ladda snart så att knapparna fortsätter att fungera.";
 
