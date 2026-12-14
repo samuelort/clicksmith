@@ -41,3 +41,5 @@ Choose at least one modifier key to hold.
 Choose an action for at least one swipe direction.
 Add at least two actions to the ring.
 The ring holds at most eight actions.
+%@ is running low
+Battery at %@. Charge it soon so your buttons keep working.

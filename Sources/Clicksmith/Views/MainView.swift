@@ -56,7 +56,11 @@ private struct Sidebar: View {
                                     .lineLimit(1)
                                     .opacity(d.connected ? 1 : 0.55)
                                 Spacer(minLength: 0)
-                                if d.connected { StatusDot(state: .active) }
+                                if let b = state.battery(for: d) {
+                                    BatteryBadge(percent: b, threshold: state.config.settings.lowBatteryPercent)
+                                } else if d.connected {
+                                    StatusDot(state: .active)
+                                }
                             }
                             .contentShape(Rectangle())
                         }
@@ -183,9 +187,10 @@ struct OverviewView: View {
         if !state.engineRunning || mice.isEmpty { return engineCaption }
         if mice.count == 1, let d = mice.first {
             let t = transportName(d.transport)
-            return t.isEmpty ? d.name : "\(d.name) · \(t)"
+            let name = state.nameWithBattery(d)
+            return t.isEmpty ? name : "\(name) · \(t)"
         }
-        return mice.map(\.name).joined(separator: " · ")
+        return mice.map(state.nameWithBattery).joined(separator: " · ")
     }
 
     private var activeProfileName: String {

@@ -76,6 +76,21 @@ struct GeneralSettingsView: View {
             }
 
             Section {
+                Toggle("Warn when a mouse battery is low", isOn: Binding(
+                    get: { s.lowBatteryWarning }, set: { v in state.update { $0.settings.lowBatteryWarning = v } }))
+                Stepper(value: Binding(get: { s.lowBatteryPercent }, set: { v in state.update { $0.settings.lowBatteryPercent = v } }),
+                        in: 5...50, step: 5) {
+                    LabeledContent("Warn at", value: s.lowBatteryPercent.formatted(.percent))
+                }
+                .disabled(!s.lowBatteryWarning)
+            } header: {
+                Text("Battery")
+            } footer: {
+                Text("Shown for wireless mice whose level macOS knows, usually over Bluetooth. One notification when the level drops, then not again until the mouse has been charged.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            Section {
                 Toggle("Emergency pause shortcut ⌃⌥⌘⎋", isOn: Binding(
                     get: { s.emergencyHotKeyEffective },
                     set: { v in state.update { $0.settings.emergencyHotKeyEnabled = v } }))
@@ -206,6 +221,7 @@ struct PermissionsView: View {
 
 struct DiagnosticsView: View {
     @ObservedObject private var state = AppState.shared
+    @Local private var mouseReportCopied = false
 
     private var architecture: String {
         #if arch(arm64)
@@ -242,7 +258,8 @@ struct DiagnosticsView: View {
             }
             Section("Devices & mappings") {
                 ForEach(state.connectedDevices) { d in
-                    LabeledContent(d.name, value: "\(d.key.shortID) · \(transportName(d.transport)) · " + ((d.listening ?? false) ? String(localized: "read") : String(localized: "idle")))
+                    LabeledContent(d.name, value: "\(d.key.shortID) · \(transportName(d.transport)) · " + ((d.listening ?? false) ? String(localized: "read") : String(localized: "idle"))
+                                   + (state.battery(for: d).map { " · " + $0.formatted(.percent) } ?? ""))
                 }
                 LabeledContent("HID interfaces read", value: state.status?.listeningDevices.map { "\($0)" } ?? "—")
                 LabeledContent("Active mappings", value: "\(state.status?.activeMappings ?? 0)")
@@ -271,6 +288,23 @@ struct DiagnosticsView: View {
                     Button("App Log") { NSWorkspace.shared.open(AppLog.url) }
                     Button("Export Report…") { exportReport() }
                 }
+            }
+            Section {
+                HStack {
+                    Button("Copy Mouse Report") {
+                        let text = MouseRegistry.report(for: state.connectedMice)
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(text, forType: .string)
+                        mouseReportCopied = true
+                    }
+                    if mouseReportCopied {
+                        Label("Copied", systemImage: "checkmark.circle.fill").foregroundStyle(Palette.sage)
+                    }
+                }
+            } header: {
+                Text("Mouse hardware")
+            } footer: {
+                Text("Describes what your mice declare to macOS (report sizes, battery, raw descriptor), read without sending them anything. Helps add support for battery and lighting. Contains no button presses.")
             }
         }
         .formStyle(.grouped)
