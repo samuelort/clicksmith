@@ -3,6 +3,13 @@
 The Windows app keeps its own changelog in `windows/docs/CHANGELOG.md`.
 Versions follow the `VERSION` file; release tags are `v` plus that version.
 
+## 3.0.0-beta.3
+
+The first version that updates itself. Same features as Beta 2; this build carries the update key and is signed with Clicksmith's own certificate.
+
+- **Install this one by hand** (drag it into Applications) and give the engine its two permissions one last time. From here on, **Check for Updates…** installs new versions for you, keeps your mappings and permissions, and restarts the engine.
+- Signed with the stable "Clicksmith Release Signing" certificate instead of ad-hoc, so macOS recognises the engine after updates. Gatekeeper still asks for **Open Anyway** on a fresh download, as before.
+
 ## 3.0.0-beta.2
 
 Battery level for wireless mice, a low battery warning, a mouse report for adding lighting support, and in-app updates.
