@@ -9,6 +9,7 @@ The first version that updates itself. Same features as Beta 2; this build carri
 
 - **Install this one by hand** (drag it into Applications) and give the engine its two permissions one last time. From here on, **Check for Updates…** installs new versions for you, keeps your mappings and permissions, and restarts the engine.
 - Signed with the stable "Clicksmith Release Signing" certificate instead of ad-hoc, so macOS recognises the engine after updates. Gatekeeper still asks for **Open Anyway** on a fresh download, as before.
+- `docs/RELEASING.md`: how to ship a version, what releases depend on, a new Mac, and recovering lost keys. `setup-updates.sh` now refuses to make a second update key.
 
 ## 3.0.0-beta.2
 
