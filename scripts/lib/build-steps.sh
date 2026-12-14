@@ -22,6 +22,11 @@ CS_SIGN="${SIGN_IDENTITY:--}"
 # UNIVERSAL=1 builds for Apple silicon and Intel (needs Xcode, used for releases).
 CS_ARCH_FLAGS=()
 [ "${UNIVERSAL:-0}" = 1 ] && CS_ARCH_FLAGS=(--arch arm64 --arch x86_64)
+# 3.0 in-app updates: the appcast the release workflow keeps on the "appcast" branch, and the
+# public half of the EdDSA key that signs every update (scripts/setup-updates.sh writes it).
+# Without the key file the app is built with updates switched off.
+CS_FEED_URL="${CLICKSMITH_FEED_URL:-https://raw.githubusercontent.com/samuelort/clicksmith/appcast/appcast.xml}"
+CS_UPDATE_KEY_FILE="Resources/Updates/sparkle-public-key.txt"
 CS_APP="build/Clicksmith.app"
 CS_ENGINE="$CS_APP/Contents/Library/LoginItems/Clicksmith Engine.app"
 
@@ -74,10 +79,11 @@ cs_assemble() {
            "$CS_ENGINE/Contents/MacOS" "$CS_ENGINE/Contents/Resources" || return 1
   cp "$bin/Clicksmith" "$CS_APP/Contents/MacOS/Clicksmith" || return 1
   cp "$bin/ClicksmithEngine" "$CS_ENGINE/Contents/MacOS/ClicksmithEngine" || return 1
-  cs__plist "app.clicksmith.Clicksmith" "Clicksmith" "Clicksmith" > "$CS_APP/Contents/Info.plist"
+  cs__plist "app.clicksmith.Clicksmith" "Clicksmith" "Clicksmith" "$(cs__update_keys)" > "$CS_APP/Contents/Info.plist"
   cs__plist "app.clicksmith.engine" "Clicksmith Engine" "ClicksmithEngine" > "$CS_ENGINE/Contents/Info.plist"
   plutil -lint "$CS_APP/Contents/Info.plist" "$CS_ENGINE/Contents/Info.plist" || return 1
   cs__engine_agent || return 1
+  cs__sparkle || return 1
   if [ "${UNIVERSAL:-0}" = 1 ]; then
     lipo -info "$CS_APP/Contents/MacOS/Clicksmith" "$CS_ENGINE/Contents/MacOS/ClicksmithEngine" || return 1
   fi
@@ -105,6 +111,33 @@ AGENT
   plutil -lint "$dir/app.clicksmith.engine.plist" || return 1
 }
 
+# 3.0: Sparkle.framework (from the Swift package) goes into Contents/Frameworks, where the app's
+# rpath looks. The XPC services are only for sandboxed apps, so they are left out.
+cs__sparkle() {
+  local fw
+  fw="$(find .build/artifacts -type d -path '*Sparkle.xcframework/macos-*/Sparkle.framework' -prune 2>/dev/null | head -n 1)"
+  [ -n "$fw" ] || { echo "Sparkle.framework not found under .build/artifacts (did swift build resolve the package?)"; return 1; }
+  mkdir -p "$CS_APP/Contents/Frameworks" || return 1
+  ditto "$fw" "$CS_APP/Contents/Frameworks/Sparkle.framework" || return 1
+  rm -rf "$CS_APP/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices" \
+         "$CS_APP/Contents/Frameworks/Sparkle.framework/XPCServices"
+  echo "Sparkle: $fw"
+}
+
+# Info.plist keys for Sparkle. Updates stay off (no key) until setup-updates.sh has been run.
+cs__update_keys() {
+  local key=""
+  [ -f "$CS_UPDATE_KEY_FILE" ] && key="$(tr -d ' \n\r' < "$CS_UPDATE_KEY_FILE")"
+  [ -n "$key" ] || return 0
+  cat <<KEYS
+  <key>SUFeedURL</key><string>$CS_FEED_URL</string>
+  <key>SUPublicEDKey</key><string>$key</string>
+  <key>SUVerifyUpdateBeforeExtraction</key><true/>
+  <key>SUEnableSystemProfiling</key><false/>
+  <key>SUScheduledCheckInterval</key><integer>86400</integer>
+KEYS
+}
+
 cs__plist() {
 cat <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -118,6 +151,8 @@ cat <<PLIST
   <key>CFBundleShortVersionString</key><string>$CS_VERSION</string>
   <key>CFBundleVersion</key><string>$CS_BUILD</string>
   <key>ClicksmithDisplayVersion</key><string>$CS_DISPLAY_VERSION</string>
+  <key>ClicksmithFullVersion</key><string>$CS_FULL_VERSION</string>${4:+
+$4}
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleIconName</key><string>AppIcon</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
@@ -171,12 +206,41 @@ cs__layered_icon() {
   rm -rf "$out"
 }
 
+# Signing identities, from best to least good:
+#   "Developer ID Application: …"  Apple's certificate: notarized, no Gatekeeper warning.
+#   any other certificate name       e.g. the self-signed "Clicksmith Release Signing" from
+#                                    scripts/setup-updates.sh. Not trusted by Gatekeeper, but stable:
+#                                    macOS keeps the engine's permissions across updates.
+#   "-" (ad-hoc)                     a new identity every build, so macOS asks for permissions again
+#                                    after each update.
 cs_sign() {
-  local ts=()
-  [ "$CS_SIGN" != "-" ] && ts=(--timestamp)
-  codesign --force --options runtime ${ts[@]+"${ts[@]}"} --sign "$CS_SIGN" --identifier app.clicksmith.engine "$CS_ENGINE" || return 1
-  codesign --force --options runtime ${ts[@]+"${ts[@]}"} --sign "$CS_SIGN" --identifier app.clicksmith.Clicksmith "$CS_APP" || return 1
+  local ts=(--timestamp=none) ent=()
+  case "$CS_SIGN" in "Developer ID"*) ts=(--timestamp) ;; esac
+  # Without an Apple team ID, the hardened runtime would refuse to load Sparkle.framework.
+  case "$CS_SIGN" in
+    "Developer ID"*) ;;
+    *)
+      cat > build/app.entitlements <<ENT
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>com.apple.security.cs.disable-library-validation</key><true/>
+</dict></plist>
+ENT
+      ent=(--entitlements build/app.entitlements) ;;
+  esac
+  local fw="$CS_APP/Contents/Frameworks/Sparkle.framework"
+  if [ -d "$fw" ]; then   # inside out: helpers first, the framework last
+    codesign --force --options runtime "${ts[@]}" --sign "$CS_SIGN" "$fw/Versions/B/Autoupdate" || return 1
+    codesign --force --options runtime "${ts[@]}" --sign "$CS_SIGN" "$fw/Versions/B/Updater.app" || return 1
+    codesign --force --options runtime "${ts[@]}" --sign "$CS_SIGN" "$fw" || return 1
+  fi
+  codesign --force --options runtime "${ts[@]}" --sign "$CS_SIGN" --identifier app.clicksmith.engine "$CS_ENGINE" || return 1
+  codesign --force --options runtime "${ts[@]}" ${ent[@]+"${ent[@]}"} --sign "$CS_SIGN" --identifier app.clicksmith.Clicksmith "$CS_APP" || return 1
   codesign --verify --deep --strict "$CS_APP" || return 1
+  # The requirement macOS stores with the engine's permissions. With a certificate it names the
+  # certificate (stable across builds); ad-hoc it is a hash of this exact build.
+  codesign --display --requirements - "$CS_ENGINE" 2>&1 | tail -n 1
 }
 
 cs_build_all() {

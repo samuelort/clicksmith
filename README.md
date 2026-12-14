@@ -34,7 +34,8 @@
 - **Honest status** — one health model tells you whether you're ready, paused, missing a permission or without a mouse.
 - **Wake-proof** — after sleep the engine restarts as a fresh process, so buttons keep working.
 - **Light on your Mac** — the built-in trackpad and keyboard are ignored unless you map them.
-- **Local by design** — no telemetry, analytics, network service or keystroke logging.
+- **Local by design** — no telemetry, analytics or keystroke logging. The only network use is the update check, which reads the public release feed and sends nothing about you.
+- **Updates itself** — Check for Updates… downloads the new version, checks its signature, swaps it in and restarts the engine.
 
 ## Button mapping
 
@@ -85,7 +86,7 @@ Health check:
 ## Privacy & security
 
 - Only **Clicksmith Engine** holds Input Monitoring and Accessibility; the settings app needs neither.
-- No network code, update service, analytics or telemetry.
+- No analytics or telemetry. The settings app checks Clicksmith's public update feed on GitHub (daily if you allow it, or when you choose Check for Updates…); the engine never uses the network. Updates must carry the project's EdDSA signature to install.
 - Every action needs a physical button press — nothing else can trigger one.
 - Typed text is never sent into password fields.
 - **Open app** only launches apps installed in an Applications or system folder.

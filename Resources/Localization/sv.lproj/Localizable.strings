@@ -254,7 +254,7 @@
 "Welcome to Clicksmith" = "Välkommen till Clicksmith";
 "Give every mouse button a job: a shortcut, a media key, an app or a snippet of text, the same everywhere or different in each app." = "Ge varje musknapp en uppgift: ett kortkommando, en medietangent, en app eller en textsnutt, samma överallt eller olika i varje app.";
 "Private" = "Privat";
-"Nothing leaves this Mac. No network, no telemetry." = "Inget lämnar den här datorn. Inget nätverk, ingen telemetri.";
+"Your mappings never leave this Mac. No telemetry." = "Dina knappinställningar lämnar aldrig den här datorn. Ingen telemetri.";
 "Light" = "Lätt";
 "A tiny engine that ignores the trackpad." = "En liten motor som inte rör styrplattan.";
 "Safe" = "Säker";
@@ -365,7 +365,7 @@
 "Press a mapped button" = "Tryck på en kopplad knapp";
 "Small clicks. A calmer workflow." = "Små klick. Ett lugnare arbetsflöde.";
 "Version %@" = "Version %@";
-"Local only · no telemetry · no network · no keystroke logging" = "Bara lokalt · ingen telemetri · inget nätverk · ingen loggning av tangenttryck";
+"Local only · no telemetry · no keystroke logging" = "Bara lokalt · ingen telemetri · ingen loggning av tangenttryck";
 "Native IOHID input with fresh-process wake recovery.\nMIT License." = "Inbyggd IOHID-inmatning med ny process efter vila.\nMIT-licens.";
 "Press a shortcut… (Esc cancels)" = "Tryck på ett kortkommando… (Esc avbryter)";
 "Record Shortcut" = "Spela in kortkommando";
@@ -455,3 +455,14 @@
 "Choose an action for at least one swipe direction." = "Välj en åtgärd för minst en svepriktning.";
 "Add at least two actions to the ring." = "Lägg till minst två åtgärder i ringen.";
 "The ring holds at most eight actions." = "Ringen rymmer högst åtta åtgärder.";
+
+/* 3.0: in-app updates */
+"Check for Updates…" = "Sök efter uppdateringar…";
+"Update to Clicksmith %@…" = "Uppdatera till Clicksmith %@…";
+"Updates" = "Uppdateringar";
+"Check for updates automatically" = "Sök efter uppdateringar automatiskt";
+"Download and install updates automatically" = "Hämta och installera uppdateringar automatiskt";
+"Include beta versions" = "Ta med betaversioner";
+"Last checked %@" = "Senast kontrollerat %@";
+"Not checked yet" = "Inte kontrollerat än";
+"Updates come from Clicksmith's GitHub releases and are checked against the project's signing key before they install. Your mappings are kept and the engine restarts by itself. Nothing about you or your Mac is sent." = "Uppdateringar hämtas från Clicksmiths releaser på GitHub och kontrolleras mot projektets signeringsnyckel innan de installeras. Dina knappinställningar finns kvar och motorn startar om av sig själv. Inget om dig eller din Mac skickas.";

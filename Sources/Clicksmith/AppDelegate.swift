@@ -13,6 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppLog.step("Configuration loaded (\(state.config.mappings.count) mappings, onboarding \(state.config.settings.onboardingCompleted ? "done" : "pending"))")
 
         NSApp.setActivationPolicy(state.config.settings.showDockIcon ? .regular : .accessory)
+        // 3.0: in-app updates (Sparkle). Off in builds without an update key, e.g. local source builds.
+        Updates.shared.start()
         MainMenu.install()
         PermissionFlow.shared.start()
         statusBar = StatusBarController(state: state)
@@ -26,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 state.engineMessage = message
                 state.refreshStatus()
                 AppLog.step("Engine check finished\(message.map { ": \($0)" } ?? "")")
+                if message == nil { state.restartEngineIfOutdated() }
             }
         }
 

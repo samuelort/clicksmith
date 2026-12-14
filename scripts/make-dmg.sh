@@ -17,7 +17,7 @@ APP="build/Clicksmith.app"
 
 DMG="build/Clicksmith-$CS_FULL_VERSION.dmg"
 VOLUME="Clicksmith $CS_DISPLAY_VERSION"
-SIGNED="Developer ID"
+SIGNED="$(codesign -dvv "$APP" 2>&1 | sed -n 's/^Authority=//p' | head -n 1)"
 codesign -dv "$APP" 2>&1 | grep -q "Signature=adhoc" && SIGNED="ad-hoc"
 rm -f "$DMG"
 
@@ -39,8 +39,9 @@ else
   rm -rf "$(dirname "$STAGE")"
 fi
 
-if [ -n "${SIGN_IDENTITY:-}" ] && [ "${SIGN_IDENTITY}" != "-" ]; then
-  codesign --force --sign "$SIGN_IDENTITY" --timestamp "$DMG"
-fi
+# Only an Apple certificate on the DMG helps Gatekeeper; the app inside carries its own signature.
+case "${SIGN_IDENTITY:-}" in
+  "Developer ID"*) codesign --force --sign "$SIGN_IDENTITY" --timestamp "$DMG" ;;
+esac
 hdiutil verify "$DMG" >/dev/null
 echo "✅ $DMG ($(du -h "$DMG" | cut -f1), $SIGNED)"

@@ -3,6 +3,16 @@
 The Windows app keeps its own changelog in `windows/docs/CHANGELOG.md`.
 Versions follow the `VERSION` file; release tags are `v` plus that version.
 
+## Unreleased
+
+### Updates itself
+
+- **Check for Updates…** in the menu bar menu and the Clicksmith menu, plus an Updates section in Settings › General (automatic checks, automatic install, beta versions). Built on Sparkle 2: the new version is downloaded, its EdDSA signature checked, swapped in place of the old app and relaunched.
+- After any update, in the app or by dragging a new copy into Applications, Clicksmith notices the engine still runs the old build and restarts it by itself. The engine now reports its build number for this.
+- Releases can be signed with a stable self-signed certificate (`scripts/setup-updates.sh`), so macOS keeps Input Monitoring and Accessibility across updates instead of asking again.
+- Betas are offered only to people who include beta versions (on by default when you run one). Scheduled checks stay in the background instead of jumping in front of other apps.
+- The release workflow signs each DMG for updates and adds it to the feed on the `appcast` branch.
+
 ## 3.0.0-beta.1
 
 The first 3.0 preview, built on 2.0 RC 5: press styles. 2.0 final is still to come; this beta is for trying the new features.

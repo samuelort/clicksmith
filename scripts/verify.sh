@@ -24,7 +24,7 @@ for d in /Applications "$HOME/Applications"; do [ -d "$d/Clicksmith.app" ] && AP
 if [ -n "$APP" ]; then
   APPV="$(defaults read "$APP/Contents/Info" CFBundleShortVersionString 2>/dev/null)"
   ok "Installed: $APP ($APPV)"
-  codesign --verify --deep --strict "$APP" 2>/dev/null && ok "Signature valid ($(codesign -dv "$APP" 2>&1 | grep -q adhoc && echo ad-hoc || echo Developer ID))" || bad "Signature invalid"
+  codesign --verify --deep --strict "$APP" 2>/dev/null && ok "Signature valid ($(codesign -dv "$APP" 2>&1 | grep -q adhoc && echo ad-hoc || codesign -dvv "$APP" 2>&1 | sed -n 's/^Authority=//p' | head -n 1))" || bad "Signature invalid"
 else
   bad "Clicksmith.app not found in Applications"
 fi

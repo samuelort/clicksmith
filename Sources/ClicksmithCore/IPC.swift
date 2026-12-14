@@ -51,6 +51,9 @@ public struct DeviceInfo: Codable, Hashable, Identifiable, Sendable {
 
 public struct EngineStatus: Codable, Hashable, Sendable {
     public var engineVersion: String
+    /// CFBundleVersion of the running engine (3.0+). After an update the app compares it with its
+    /// own build and restarts an engine that is still running the old code.
+    public var engineBuild: String?
     public var pid: Int32
     public var startedAt: Date
     public var startedAfterWake: Bool
@@ -80,8 +83,9 @@ public struct EngineStatus: Codable, Hashable, Sendable {
     /// HID interfaces whose reports the engine currently reads (1.1+).
     public var listeningDevices: Int?
 
-    public init(engineVersion: String, pid: Int32) {
+    public init(engineVersion: String, pid: Int32, engineBuild: String? = nil) {
         self.engineVersion = engineVersion
+        self.engineBuild = engineBuild
         self.pid = pid
         startedAt = Date()
         startedAfterWake = false
@@ -181,6 +185,12 @@ public enum ClicksmithInfo {
     public static let version: String = info("CFBundleShortVersionString") ?? "dev"
     /// Shown in the UI, e.g. "2.0 RC 2".
     public static let displayVersion: String = info("ClicksmithDisplayVersion") ?? version
+    /// The VERSION file as written, e.g. "3.0.0-beta.2". Older bundles fall back to `version`.
+    public static let fullVersion: String = info("ClicksmithFullVersion") ?? version
+    /// The build number (commit count), which grows with every release. Sparkle compares this.
+    public static let build: String = info("CFBundleVersion") ?? "0"
+    /// Betas and release candidates. Their users are offered newer betas too.
+    public static var isPrerelease: Bool { fullVersion.contains("-") }
     private static func info(_ key: String) -> String? {
         guard let v = Bundle.main.object(forInfoDictionaryKey: key) as? String, !v.isEmpty else { return nil }
         return v
