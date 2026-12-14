@@ -30,7 +30,8 @@ SKIP_TEXT = re.compile(r"^[a-z0-9.:\-_/]*$|^[^A-Za-z]*$|^(x-apple|https?:|com\.a
 IGNORE = {"Bluetooth Low Energy", "SPI", "FIFO", "/Applications", "Clicksmith.app", "Key ", "fn ", "Q", "W",
           "Button ", "Extra Button (byte ", ", bit ", "Text is longer than ", "Rival 3 Wireless Gen 2",
           "%@ ms", "%.1f s", "%.1f µs / %.1f µs", "0x%04X", "0x%02X", "CFBundleDisplayName", "CFBundleName", "MenuBarActive", "MenuBarPaused", "MenuBarStopped", "LogoTile",
-          "Clicksmith", "Bluetooth", "macOS", "Intel", "Apple Silicon"}
+          "Clicksmith", "Bluetooth", "macOS", "Intel", "Apple Silicon",
+          "UpdatesIncludeBetas", "SUPublicEDKey", "SUFeedURL"}
 
 
 def literals(line):

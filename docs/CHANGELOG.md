@@ -5,7 +5,7 @@ Versions follow the `VERSION` file; release tags are `v` plus that version.
 
 ## 3.0.0-beta.2
 
-Battery level for wireless mice, a low battery warning, and a mouse report for adding lighting support.
+Battery level for wireless mice, a low battery warning, a mouse report for adding lighting support, and in-app updates.
 
 ### Battery level
 
@@ -13,6 +13,14 @@ Battery level for wireless mice, a low battery warning, and a mouse report for a
 - **Low battery warning.** One notification when a mouse drops to 15 % (Settings › General › Battery), and not again until it has been charged.
 - Read by the settings app from the I/O Registry: no permission needed, nothing is sent to the mouse, the engine and the input path are untouched. Mice on a 2.4 GHz dongle that only report through the maker's own protocol show no level yet.
 - **Mouse report** in Diagnostics: copies what your mice declare to macOS (report sizes, battery, raw HID descriptor) for adding battery and lighting support. No button presses.
+
+### Updates itself
+
+- **Check for Updates…** in the menu bar menu and the Clicksmith menu, plus an Updates section in Settings › General (automatic checks, automatic install, beta versions). Built on Sparkle 2: the new version is downloaded, its EdDSA signature checked, swapped in place of the old app and relaunched.
+- After any update, in the app or by dragging a new copy into Applications, Clicksmith notices the engine still runs the old build and restarts it by itself. The engine now reports its build number for this.
+- Releases can be signed with a stable self-signed certificate (`scripts/setup-updates.sh`), so macOS keeps Input Monitoring and Accessibility across updates instead of asking again.
+- Betas are offered only to people who include beta versions (on by default when you run one). Scheduled checks stay in the background instead of jumping in front of other apps.
+- The release workflow signs each DMG for updates and adds it to the feed on the `appcast` branch.
 
 ## 3.0.0-beta.1
 

@@ -50,11 +50,24 @@ jobs:
       - name: Check the app is universal and the DMG is styled
         run: |
           for bin in "build/Clicksmith.app/Contents/MacOS/Clicksmith" \
-                     "build/Clicksmith.app/Contents/Library/LoginItems/Clicksmith Engine.app/Contents/MacOS/ClicksmithEngine"; do
+                     "build/Clicksmith.app/Contents/Library/LoginItems/Clicksmith Engine.app/Contents/MacOS/ClicksmithEngine" \
+                     "build/Clicksmith.app/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle"; do
             archs="$(lipo -archs "$bin")"; echo "$bin: $archs"
             [[ "$archs" == *arm64* && "$archs" == *x86_64* ]] || { echo "::error::$bin is not universal"; exit 1; }
           done
           ! grep -q "dmgbuild not found" build/dmg.log || { echo "::error::DMG was built without the styled layout"; exit 1; }
+      - name: Check the updater is wired up
+        run: |
+          app="build/Clicksmith.app"
+          otool -L "$app/Contents/MacOS/Clicksmith" | grep -q "@rpath/Sparkle.framework" || { echo "::error::app does not link Sparkle"; exit 1; }
+          otool -l "$app/Contents/MacOS/Clicksmith" | grep -q "@executable_path/../Frameworks" || { echo "::error::app has no rpath to Contents/Frameworks"; exit 1; }
+          ! otool -L "$app/Contents/Library/LoginItems/Clicksmith Engine.app/Contents/MacOS/ClicksmithEngine" | grep -q Sparkle || { echo "::error::the engine must not link Sparkle"; exit 1; }
+          codesign -d --entitlements - "$app" 2>/dev/null | grep -q disable-library-validation || { echo "::error::ad-hoc app is missing disable-library-validation"; exit 1; }
+          # Launch the app for a few seconds: a framework that fails to load ends it at once.
+          "$app/Contents/MacOS/Clicksmith" --safe & pid=$!
+          sleep 6
+          if kill -0 "$pid" 2>/dev/null; then echo "App is running with Sparkle loaded"; kill "$pid"; else wait "$pid" || true; echo "::error::the app exited at launch"; exit 1; fi
+
       - name: Check translations and the macOS 26 icon are in the app
         run: |
           res="build/Clicksmith.app/Contents/Resources"

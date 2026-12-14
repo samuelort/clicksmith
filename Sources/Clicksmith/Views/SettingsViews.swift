@@ -9,6 +9,7 @@ import ClicksmithCore
 
 struct GeneralSettingsView: View {
     @ObservedObject private var state = AppState.shared
+    @ObservedObject private var updates = Updates.shared
     @Local private var menuBarAtLogin = false
     @Local private var message: String? = nil
     @Local private var confirmPrimary = false
@@ -119,6 +120,30 @@ struct GeneralSettingsView: View {
                     set: { v in state.update { $0.settings.showBuiltInDevices = v } }))
                 Text("At least one icon stays visible so you can always reach Clicksmith.")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+
+            if updates.isAvailable {
+                Section {
+                    Toggle("Check for updates automatically", isOn: Binding(
+                        get: { updates.automaticallyChecks }, set: { updates.automaticallyChecks = $0 }))
+                    Toggle("Download and install updates automatically", isOn: Binding(
+                        get: { updates.automaticallyInstalls }, set: { updates.automaticallyInstalls = $0 }))
+                        .disabled(!updates.automaticallyChecks)
+                    Toggle("Include beta versions", isOn: Binding(
+                        get: { updates.includeBetas }, set: { updates.includeBetas = $0 }))
+                    HStack {
+                        Button("Check for Updates…") { updates.checkForUpdates(nil) }
+                        Spacer()
+                        Text(updates.lastCheck.map { String(localized: "Last checked \($0.formatted(.relative(presentation: .named)))") }
+                             ?? String(localized: "Not checked yet"))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("Updates")
+                } footer: {
+                    Text("Updates come from Clicksmith's GitHub releases and are checked against the project's signing key before they install. Your mappings are kept and the engine restarts by itself. Nothing about you or your Mac is sent.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
 
             Section("Configuration") {
@@ -357,7 +382,7 @@ struct AboutView: View {
             Text("Clicksmith").font(.largeTitle.weight(.semibold))
             Text("Version \(ClicksmithInfo.displayVersion)").foregroundStyle(.secondary)
             Text("Small clicks. A calmer workflow.").font(.title3)
-            Label("Local only · no telemetry · no network · no keystroke logging", systemImage: "hand.raised.fill")
+            Label("Local only · no telemetry · no keystroke logging", systemImage: "hand.raised.fill")
                 .font(.callout.weight(.medium))
                 .foregroundStyle(Palette.sage)
                 .padding(.horizontal, 12)

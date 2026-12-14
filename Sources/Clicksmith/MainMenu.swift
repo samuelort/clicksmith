@@ -11,6 +11,9 @@ enum MainMenu {
         // Clicksmith
         let app = submenu(in: main, title: String(localized: "Clicksmith"))
         app.addItem(item(String(localized: "About Clicksmith"), #selector(MenuTarget.about), target: target))
+        if Updates.shared.isAvailable {
+            app.addItem(item(String(localized: "Check for Updates…"), #selector(Updates.checkForUpdates(_:)), target: Updates.shared))
+        }
         app.addItem(.separator())
         app.addItem(item(String(localized: "Settings…"), #selector(MenuTarget.settings), key: ",", target: target))
         app.addItem(.separator())

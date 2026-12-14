@@ -219,10 +219,25 @@ final class AppState: ObservableObject {
         return "\(device.name) · \(b.formatted(.percent))"
     }
 
-    /// The running engine is from another version (e.g. after an update without restart).
+    /// The running engine is from another build (e.g. after an update without restart).
+    /// Engines from before 3.0 don't report a build, so they count as outdated once.
     var engineVersionMismatch: String? {
-        guard engineRunning, let v = status?.engineVersion, v != ClicksmithInfo.version else { return nil }
-        return v
+        guard engineRunning, let s = status else { return nil }
+        if s.engineVersion != ClicksmithInfo.version || s.engineBuild != ClicksmithInfo.build { return s.engineVersion }
+        return nil
+    }
+
+    /// After an update, in the app or by hand, launchd keeps the old engine running from memory.
+    /// Restart it once so the new code runs. Its permissions carry over when the signature is stable.
+    func restartEngineIfOutdated() {
+        refreshStatus()
+        guard engine.isBundled, engineVersionMismatch != nil, let old = status else { return }
+        AppLog.step("Engine runs \(old.engineVersion) build \(old.engineBuild ?? "?"); restarting for build \(ClicksmithInfo.build)")
+        engine.perform({ self.engine.restart() }) { [weak self] message in
+            if let message { self?.engineMessage = message }
+            self?.refreshStatus()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self?.refreshStatus() }
+        }
     }
 
     /// Connected devices from the engine plus offline devices that have mappings.

@@ -33,7 +33,7 @@ final class Engine: NSObject {
     private let hotKey = EmergencyHotKey()
 
     // Status
-    private var status = EngineStatus(engineVersion: ClicksmithInfo.version, pid: getpid())
+    private var status = EngineStatus(engineVersion: ClicksmithInfo.version, pid: getpid(), engineBuild: ClicksmithInfo.build)
     private let statusWriter = StatusWriter()
     private var wakeRestartScheduled = false
     private var permissionTimer: Timer?

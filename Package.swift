@@ -14,13 +14,20 @@ let package = Package(
         .executable(name: "ClicksmithEngine", targets: ["ClicksmithEngine"]),
         .executable(name: "ClicksmithSelfTest", targets: ["ClicksmithSelfTest"])
     ],
+    dependencies: [
+        // 3.0: in-app updates for the settings app only. The engine never links it.
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.0")
+    ],
     targets: [
         // Pure logic shared by the app and the engine. No UI, no IOKit.
         .target(name: "ClicksmithCore", swiftSettings: strictConcurrency),
         // Background input engine (LaunchAgent). Owns all input permissions.
         .executableTarget(name: "ClicksmithEngine", dependencies: ["ClicksmithCore"], swiftSettings: strictConcurrency),
         // AppKit-hosted settings app + menu bar item. Never touches the input path.
-        .executableTarget(name: "Clicksmith", dependencies: ["ClicksmithCore"]),
+        // Sparkle.framework is copied into Contents/Frameworks by scripts/lib/build-steps.sh.
+        .executableTarget(name: "Clicksmith",
+                          dependencies: ["ClicksmithCore", .product(name: "Sparkle", package: "Sparkle")],
+                          linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]),
         // XCTest-free test runner, so Command Line Tools-only Macs can verify the core.
         .executableTarget(name: "ClicksmithSelfTest", dependencies: ["ClicksmithCore"]),
         .testTarget(name: "ClicksmithCoreTests", dependencies: ["ClicksmithCore"], resources: [.copy("Fixtures")]),

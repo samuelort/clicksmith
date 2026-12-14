@@ -109,7 +109,7 @@ struct OnboardingView: View {
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .top, spacing: Space.l) {
-                promise("lock.shield", "Private", "Nothing leaves this Mac. No network, no telemetry.")
+                promise("lock.shield", "Private", "Your mappings never leave this Mac. No telemetry.")
                 promise("bolt", "Light", "A tiny engine that ignores the trackpad.")
                 promise("arrow.uturn.backward", "Safe", "⌃⌥⌘⎋ pauses everything, any time.")
             }

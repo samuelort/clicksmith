@@ -75,6 +75,13 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.addItem(action(String(localized: "Buttons…"), #selector(openButtons)))
         menu.addItem(action(String(localized: "Apps…"), #selector(openApps)))
         menu.addItem(action(String(localized: "Settings…"), #selector(openSettings), key: ","))
+        if Updates.shared.isAvailable {
+            if let version = Updates.shared.pendingVersion {
+                menu.addItem(action(String(localized: "Update to Clicksmith \(version)…"), #selector(checkForUpdates)))
+            } else {
+                menu.addItem(action(String(localized: "Check for Updates…"), #selector(checkForUpdates)))
+            }
+        }
         menu.addItem(.separator())
         menu.addItem(disabled(String(localized: "The engine keeps running when you quit.")))
         menu.addItem(action(String(localized: "Quit Clicksmith"), #selector(quit), key: "q"))
@@ -98,6 +105,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     @objc private func openButtons() { MainWindowController.shared.show(.buttons) }
     @objc private func openApps() { MainWindowController.shared.show(.apps) }
     @objc private func openSettings() { SettingsWindowController.shared.show() }
+    @objc private func checkForUpdates() { Updates.shared.checkForUpdates(nil) }
     @objc private func quit() { NSApp.terminate(nil) }
 }
 

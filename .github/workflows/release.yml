@@ -3,12 +3,21 @@ name: Release
 # Run it by hand (Actions › Release › Run workflow) to build the DMG without publishing.
 #
 # Signing and notarization run when these repository secrets exist; otherwise the DMG is ad-hoc signed.
-#   MACOS_CERTIFICATE_P12        base64 of the "Developer ID Application" certificate exported as .p12
+#   MACOS_CERTIFICATE_P12        base64 of the signing certificate exported as .p12: Apple's
+#                                "Developer ID Application", or the self-signed "Clicksmith Release
+#                                Signing" from scripts/setup-updates.sh (stable signature, so macOS
+#                                keeps the engine's permissions across updates; no notarization)
 #   MACOS_CERTIFICATE_PASSWORD   password of that .p12
-#   MACOS_SIGN_IDENTITY          e.g. Developer ID Application: Your Name (TEAMID)
+#   MACOS_SIGN_IDENTITY          the certificate's name, e.g. Developer ID Application: Your Name (TEAMID)
 #   NOTARY_API_KEY_P8            base64 of an App Store Connect API key (.p8) with Developer access
 #   NOTARY_API_KEY_ID            that key's ID
 #   NOTARY_API_ISSUER_ID         the issuer ID shown above the keys list
+#
+# In-app updates (Sparkle). scripts/setup-updates.sh makes the key and sets this secret:
+#   SPARKLE_PRIVATE_KEY          EdDSA key that signs each DMG; its public half is
+#                                Resources/Updates/sparkle-public-key.txt, built into the app
+# A tagged release is then added to the update feed on the "appcast" branch, and installed copies
+# offer it under Check for Updates… (betas only to people who include beta versions).
 on:
   push:
     tags: ["v*"]
@@ -24,6 +33,10 @@ jobs:
     env:
       HAS_CERT: ${{ secrets.MACOS_CERTIFICATE_P12 != '' }}
       HAS_NOTARY: ${{ secrets.NOTARY_API_KEY_P8 != '' }}
+      HAS_SPARKLE: ${{ secrets.SPARKLE_PRIVATE_KEY != '' }}
+      SIGN_ID: ${{ secrets.MACOS_SIGN_IDENTITY }}
+      SPARKLE_VERSION: "2.11.0"
+      SPARKLE_SHA256: "34940e60a4f8a0b1c3bcbb8a6ecc15a0708b55d0b667e9a3bfc732df354bb89e"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,6 +47,18 @@ jobs:
         run: |
           want="v$(tr -d ' \n' < VERSION)"
           [ "$GITHUB_REF_NAME" = "$want" ] || { echo "::error::Tag $GITHUB_REF_NAME does not match VERSION ($want)"; exit 1; }
+
+      - name: Check the update keys
+        run: |
+          key="$(tr -d ' \n\r' < Resources/Updates/sparkle-public-key.txt 2>/dev/null || true)"
+          if [ -n "$key" ] && [ "$HAS_SPARKLE" != true ]; then
+            msg="Resources/Updates/sparkle-public-key.txt is set but the SPARKLE_PRIVATE_KEY secret is missing, so this release can't reach the update feed."
+            if [[ "$GITHUB_REF" == refs/tags/* ]]; then echo "::error::$msg"; exit 1; else echo "::warning::$msg"; fi
+          fi
+          if [ -z "$key" ]; then
+            [ "$HAS_SPARKLE" = true ] && { echo "::error::SPARKLE_PRIVATE_KEY is set but Resources/Updates/sparkle-public-key.txt is missing. Commit the file scripts/setup-updates.sh wrote."; exit 1; }
+            echo "::warning::No update key yet: this build has in-app updates switched off. Run scripts/setup-updates.sh once."
+          fi
 
       - name: Install dmgbuild
         run: pip3 install --user --break-system-packages "dmgbuild==1.6.7" || pip3 install --user "dmgbuild==1.6.7"
@@ -75,7 +100,7 @@ jobs:
           done
 
       - name: Notarize and staple
-        if: env.HAS_CERT == 'true' && env.HAS_NOTARY == 'true'
+        if: env.HAS_CERT == 'true' && env.HAS_NOTARY == 'true' && startsWith(env.SIGN_ID, 'Developer ID')
         env:
           KEY_P8: ${{ secrets.NOTARY_API_KEY_P8 }}
           KEY_ID: ${{ secrets.NOTARY_API_KEY_ID }}
@@ -89,14 +114,57 @@ jobs:
           spctl --assess --type open --context context:primary-signature --verbose "$DMG"
           rm "$RUNNER_TEMP/notary.p8"
 
+      # After notarization: stapling changes the DMG, and the signature covers its exact bytes.
+      - name: Sign the update for in-app updates
+        id: sparkle
+        if: env.HAS_SPARKLE == 'true'
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          tools="$RUNNER_TEMP/sparkle"
+          mkdir -p "$tools"
+          curl -sSfL -o "$tools/sparkle.tar.xz" \
+            "https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz"
+          echo "$SPARKLE_SHA256  $tools/sparkle.tar.xz" | shasum -a 256 -c
+          tar -xJf "$tools/sparkle.tar.xz" -C "$tools" ./bin
+          DMG="$(ls build/Clicksmith-*.dmg)"
+          out="$(printf '%s' "$SPARKLE_PRIVATE_KEY" | "$tools/bin/sign_update" --ed-key-file - "$DMG")"
+          sig="$(echo "$out" | sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p')"
+          len="$(echo "$out" | sed -n 's/.*length="\([0-9]*\)".*/\1/p')"
+          [ -n "$sig" ] && [ -n "$len" ] || { echo "::error::sign_update gave no signature"; exit 1; }
+          printf '%s' "$SPARKLE_PRIVATE_KEY" | "$tools/bin/sign_update" --ed-key-file - --verify "$DMG" "$sig"
+          # The app must carry the public half of this key, or the next update could not be checked.
+          pip3 install --user --break-system-packages --quiet cryptography 2>/dev/null || pip3 install --user --quiet cryptography
+          python3 - "$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' build/Clicksmith.app/Contents/Info.plist)" <<'PY'
+          import base64, os, sys
+          from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+          from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+          raw = base64.b64decode(os.environ["SPARKLE_PRIVATE_KEY"].strip())
+          if len(raw) != 32:
+              print("::warning::Private key is in Sparkle's older 64-byte format; skipping the public key check")
+              sys.exit(0)
+          public = Ed25519PrivateKey.from_private_bytes(raw).public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+          if base64.b64encode(public).decode() != sys.argv[1].strip():
+              print("::error::SPARKLE_PRIVATE_KEY does not match Resources/Updates/sparkle-public-key.txt")
+              sys.exit(1)
+          print("Update key matches the app")
+          PY
+          echo "signature=$sig" >> "$GITHUB_OUTPUT"
+          echo "length=$len" >> "$GITHUB_OUTPUT"
+          echo "build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' build/Clicksmith.app/Contents/Info.plist)" >> "$GITHUB_OUTPUT"
+
       - name: Checksums and release notes
         id: notes
         run: |
           DMG="$(ls build/Clicksmith-*.dmg)"
           (cd build && shasum -a 256 "$(basename "$DMG")" > "$(basename "$DMG").sha256")
           FULL="$(tr -d ' \n' < VERSION)"
-          signed="ad-hoc"; [ "$HAS_CERT" = true ] && signed="Developer ID"
-          [ "$HAS_CERT" = true ] && [ "$HAS_NOTARY" = true ] && signed="Developer ID, notarized by Apple"
+          case "$HAS_CERT:$SIGN_ID" in
+            "true:Developer ID"*) signed="Developer ID"; [ "$HAS_NOTARY" = true ] && signed="Developer ID, notarized by Apple" ;;
+            true:*) signed="Clicksmith's own certificate (not from Apple)" ;;
+            *) signed="ad-hoc" ;;
+          esac
+          awk -v v="$FULL" '$0 ~ "^## " { if (p) exit; if (index($0, v)) { p=1; next } } p' docs/CHANGELOG.md > build/update-notes.md
           {
             echo "## Install"
             echo
@@ -105,13 +173,17 @@ jobs:
             echo "3. Open Clicksmith from Applications. A short guide walks you through the two permissions."
             echo
             echo "Requires macOS 13 or later, on Apple silicon or Intel. Signature: $signed."
-            if [ "$HAS_NOTARY" != true ] || [ "$HAS_CERT" != true ]; then
+            if [ "$HAS_SPARKLE" = true ]; then
+              echo
+              echo "Already have a Clicksmith with **Check for Updates…** in its menu? It finds and installs this version for you, and keeps your mappings."
+            fi
+            if [ "$signed" != "Developer ID, notarized by Apple" ]; then
               echo
               echo "> This build is not notarized yet. If macOS says it can't verify Clicksmith, open"
               echo "> **System Settings › Privacy & Security**, scroll down and click **Open Anyway**."
             fi
             echo
-            awk -v v="$FULL" '$0 ~ "^## " { if (p) exit; if (index($0, v)) { p=1; next } } p' docs/CHANGELOG.md
+            cat build/update-notes.md
           } > build/release-notes.md
           case "$FULL" in *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT";; *) echo "prerelease=false" >> "$GITHUB_OUTPUT";; esac
           echo "name=Clicksmith for Mac $(source scripts/lib/build-steps.sh && echo "$CS_DISPLAY_VERSION")" >> "$GITHUB_OUTPUT"
@@ -134,6 +206,36 @@ jobs:
             build/Clicksmith-*.dmg.sha256
           prerelease: ${{ steps.notes.outputs.prerelease }}
           make_latest: ${{ steps.notes.outputs.prerelease == 'false' }}
+
+      - name: Add the release to the in-app update feed
+        if: startsWith(github.ref, 'refs/tags/') && env.HAS_SPARKLE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIG: ${{ steps.sparkle.outputs.signature }}
+          LEN: ${{ steps.sparkle.outputs.length }}
+          BUILD: ${{ steps.sparkle.outputs.build }}
+        run: |
+          DMG="$(basename "$(ls build/Clicksmith-*.dmg)")"
+          FULL="$(tr -d ' \n' < VERSION)"
+          DISPLAY="$(source scripts/lib/build-steps.sh && echo "$CS_DISPLAY_VERSION")"
+          SRC="$PWD"
+          feed="$RUNNER_TEMP/appcast"
+          mkdir -p "$feed" && cd "$feed"
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth 1 origin appcast; then git checkout -q -b appcast FETCH_HEAD; else git checkout -q --orphan appcast; fi
+          python3 "$SRC/scripts/appcast.py" appcast.xml --build "$BUILD" --version "$FULL" --display "$DISPLAY" \
+            --url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${DMG}" \
+            --length "$LEN" --signature "$SIG" --notes "$SRC/build/update-notes.md" \
+            --release-page "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${GITHUB_REF_NAME}"
+          [ -f README.md ] || printf '%s\n' "# Clicksmith update feed" "" \
+            "Written by the Release workflow. The Mac app reads appcast.xml to find updates. Don't edit by hand." > README.md
+          git add appcast.xml README.md
+          git commit -q -m "Update feed: Clicksmith $DISPLAY"
+          git push -q origin appcast
+          echo "Feed: https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/appcast/appcast.xml"
 
       - name: Remove the signing keychain
         if: always() && env.HAS_CERT == 'true'

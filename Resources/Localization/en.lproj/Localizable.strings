@@ -254,7 +254,7 @@
 "Welcome to Clicksmith" = "Welcome to Clicksmith";
 "Give every mouse button a job: a shortcut, a media key, an app or a snippet of text, the same everywhere or different in each app." = "Give every mouse button a job: a shortcut, a media key, an app or a snippet of text, the same everywhere or different in each app.";
 "Private" = "Private";
-"Nothing leaves this Mac. No network, no telemetry." = "Nothing leaves this Mac. No network, no telemetry.";
+"Your mappings never leave this Mac. No telemetry." = "Your mappings never leave this Mac. No telemetry.";
 "Light" = "Light";
 "A tiny engine that ignores the trackpad." = "A tiny engine that ignores the trackpad.";
 "Safe" = "Safe";
@@ -365,7 +365,7 @@
 "Press a mapped button" = "Press a mapped button";
 "Small clicks. A calmer workflow." = "Small clicks. A calmer workflow.";
 "Version %@" = "Version %@";
-"Local only · no telemetry · no network · no keystroke logging" = "Local only · no telemetry · no network · no keystroke logging";
+"Local only · no telemetry · no keystroke logging" = "Local only · no telemetry · no keystroke logging";
 "Native IOHID input with fresh-process wake recovery.\nMIT License." = "Native IOHID input with fresh-process wake recovery.\nMIT License.";
 "Press a shortcut… (Esc cancels)" = "Press a shortcut… (Esc cancels)";
 "Record Shortcut" = "Record Shortcut";
@@ -468,3 +468,14 @@
 "Describes what your mice declare to macOS (report sizes, battery, raw descriptor), read without sending them anything. Helps add support for battery and lighting. Contains no button presses." = "Describes what your mice declare to macOS (report sizes, battery, raw descriptor), read without sending them anything. Helps add support for battery and lighting. Contains no button presses.";
 "%@ is running low" = "%@ is running low";
 "Battery at %@. Charge it soon so your buttons keep working." = "Battery at %@. Charge it soon so your buttons keep working.";
+
+/* 3.0: in-app updates */
+"Check for Updates…" = "Check for Updates…";
+"Update to Clicksmith %@…" = "Update to Clicksmith %@…";
+"Updates" = "Updates";
+"Check for updates automatically" = "Check for updates automatically";
+"Download and install updates automatically" = "Download and install updates automatically";
+"Include beta versions" = "Include beta versions";
+"Last checked %@" = "Last checked %@";
+"Not checked yet" = "Not checked yet";
+"Updates come from Clicksmith's GitHub releases and are checked against the project's signing key before they install. Your mappings are kept and the engine restarts by itself. Nothing about you or your Mac is sent." = "Updates come from Clicksmith's GitHub releases and are checked against the project's signing key before they install. Your mappings are kept and the engine restarts by itself. Nothing about you or your Mac is sent.";
