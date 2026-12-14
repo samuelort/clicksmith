@@ -7,3 +7,5 @@ with in-app updates switched off.
 Make it once with `./scripts/setup-updates.sh`, which keeps the private half in your login keychain
 and sets the release secrets. Never change this key: installed copies only accept updates signed
 with the key they were built with.
+
+Releasing, a new Mac, backups and recovery: see `docs/RELEASING.md`.

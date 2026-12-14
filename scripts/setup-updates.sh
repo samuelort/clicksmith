@@ -16,6 +16,7 @@
 # With the GitHub CLI (gh) signed in, the secrets are set for you. Otherwise the script tells you
 # where the files are and which secret each one goes into.
 #
+# Run it once. On a new Mac you don't need it for releases; see docs/RELEASING.md.
 # Back up both keys (the script offers a folder for it). If they are lost, installed copies can't
 # verify new updates any more and everyone has to download the next version by hand once.
 set -euo pipefail
@@ -59,6 +60,17 @@ if [ ! -x "$TOOLS/bin/generate_keys" ]; then
 fi
 
 echo "→ Update signing key (EdDSA)"
+# The repository already names a key: never make a second one (installed copies would refuse
+# every update signed with it). On a new Mac, import the backed-up key first; see docs/RELEASING.md.
+EXISTING="$(tr -d ' \n\r' < "$KEY_FILE" 2>/dev/null || true)"
+IN_KEYCHAIN="$("$TOOLS/bin/generate_keys" --account "$ACCOUNT" -p 2>/dev/null | tr -d ' \n' || true)"
+if [ -n "$EXISTING" ] && [ "$IN_KEYCHAIN" != "$EXISTING" ]; then
+  echo "This Mac's keychain doesn't hold the update key the app is built with ($EXISTING)."
+  echo "Releases don't need it here (GitHub keeps it as a secret). To have it on this Mac anyway, import the backup:"
+  echo "  \"$TOOLS/bin/generate_keys\" --account $ACCOUNT -f \"<backup folder>/sparkle-private-key.txt\""
+  echo "and run this script again. Nothing was changed."
+  exit 1
+fi
 # Creates the key the first time; later runs print the existing one.
 "$TOOLS/bin/generate_keys" --account "$ACCOUNT" >/dev/null
 PUBLIC="$("$TOOLS/bin/generate_keys" --account "$ACCOUNT" -p | tr -d ' \n')"
