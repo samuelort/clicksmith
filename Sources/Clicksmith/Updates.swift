@@ -111,9 +111,9 @@ final class Updates: NSObject, ObservableObject, SPUUpdaterDelegate, SPUStandard
 }
 
 private final class VersionDisplay: NSObject, SUVersionDisplay {
-    func formatUpdateDisplayVersion(fromUpdate update: SUAppcastItem,
-                                    andBundleDisplayVersion inOutBundleDisplayVersion: AutoreleasingUnsafeMutablePointer<NSString>,
-                                    withBundleVersion bundleVersion: String) -> String {
+    func formatUpdateVersion(fromUpdate update: SUAppcastItem,
+                             andBundleDisplayVersion inOutBundleDisplayVersion: AutoreleasingUnsafeMutablePointer<NSString>,
+                             withBundleVersion bundleVersion: String) -> String {
         inOutBundleDisplayVersion.pointee = ClicksmithInfo.displayVersion as NSString
         return update.displayVersionString
     }
