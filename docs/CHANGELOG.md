@@ -3,7 +3,9 @@
 The Windows app keeps its own changelog in `windows/docs/CHANGELOG.md`.
 Versions follow the `VERSION` file; release tags are `v` plus that version.
 
-## 3.0 (next beta, not released)
+## 3.0.0-beta.2
+
+Battery level for wireless mice, a low battery warning, and a mouse report for adding lighting support.
 
 ### Battery level
 
