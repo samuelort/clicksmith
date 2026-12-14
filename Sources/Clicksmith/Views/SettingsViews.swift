@@ -317,7 +317,8 @@ struct DiagnosticsView: View {
             Section {
                 HStack {
                     Button("Copy Mouse Report") {
-                        let text = MouseRegistry.report(for: state.connectedMice)
+                        state.bluetoothBattery.refresh()
+                        let text = MouseRegistry.report(for: state.connectedMice, extra: [""] + state.bluetoothBattery.reportLines)
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(text, forType: .string)
                         mouseReportCopied = true
@@ -329,7 +330,7 @@ struct DiagnosticsView: View {
             } header: {
                 Text("Mouse hardware")
             } footer: {
-                Text("Describes what your mice declare to macOS (report sizes, battery, raw descriptor), read without sending them anything. Helps add support for battery and lighting. Contains no button presses.")
+                Text("Describes what your mice declare to macOS and over Bluetooth (report sizes, battery, raw descriptor, services), read without sending them anything. Helps add support for battery and lighting. Contains no button presses.")
             }
         }
         .formStyle(.grouped)

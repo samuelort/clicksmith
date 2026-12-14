@@ -21,7 +21,7 @@ EXTRA = ROOT / "Resources/Localization/core-keys.txt"
 
 # Files with no UI text of their own (EngineController's messages are translated where shown;
 # MouseHardware's report is English on purpose, its two notification strings are in core-keys.txt).
-SKIP_FILES = {"AppLog.swift", "EngineController.swift", "MouseHardware.swift"}
+SKIP_FILES = {"AppLog.swift", "EngineController.swift", "MouseHardware.swift", "BluetoothBattery.swift"}
 SKIP_LINE = re.compile(r"AppLog\.(step|write)|EngineLog|systemName:|systemSymbolName|NSImage\(named|URL\(string|"
                        r"forKey|identifier|Text\(verbatim|setFrameAutosaveName|nameFieldStringValue|"
                        r"DispatchQueue\(label|fatalError|^\s*//|infoDictionaryKey|NSNotification\.Name")

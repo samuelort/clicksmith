@@ -30,6 +30,13 @@ final class BatteryTests: XCTestCase {
         XCTAssertNil(BatteryMatcher.level(for: DeviceKey(vendorID: 1, productID: 2), in: records))
     }
 
+    func testBluetoothLevelsMatchByName() {
+        XCTAssertEqual(BatteryMatcher.level(forName: "Rival 3 Wireless Gen 2", in: ["rival 3 wireless gen 2": 58]), 58)
+        XCTAssertEqual(BatteryMatcher.level(forName: "Rival 3 Wireless Gen 2", in: ["Rival 3 Wireless Gen 2 Mouse": 41]), 41)
+        XCTAssertNil(BatteryMatcher.level(forName: "Rival 3 Wireless Gen 2", in: ["MX Master 3S": 90]))
+        XCTAssertNil(BatteryMatcher.level(forName: "Mouse", in: ["Mouse A": 10, "Mouse B": 20]), "two close names: unknown")
+    }
+
     func testLowBatteryWarnsOnceUntilCharged() {
         var alert = LowBatteryAlert()
         XCTAssertFalse(alert.update(percent: 40, threshold: 15))

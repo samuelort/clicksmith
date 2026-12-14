@@ -161,6 +161,7 @@ $4}
   <key>LSUIElement</key><true/>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSBluetoothAlwaysUsageDescription</key><string>Clicksmith reads the battery level of your Bluetooth mouse. Nothing is sent to the mouse.</string>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSHumanReadableCopyright</key><string>© 2026 Clicksmith contributors. MIT License.</string>
 </dict></plist>

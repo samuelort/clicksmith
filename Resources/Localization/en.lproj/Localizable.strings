@@ -465,7 +465,7 @@
 "Copy Mouse Report" = "Copy Mouse Report";
 "Copied" = "Copied";
 "Mouse hardware" = "Mouse hardware";
-"Describes what your mice declare to macOS (report sizes, battery, raw descriptor), read without sending them anything. Helps add support for battery and lighting. Contains no button presses." = "Describes what your mice declare to macOS (report sizes, battery, raw descriptor), read without sending them anything. Helps add support for battery and lighting. Contains no button presses.";
+"Describes what your mice declare to macOS and over Bluetooth (report sizes, battery, raw descriptor, services), read without sending them anything. Helps add support for battery and lighting. Contains no button presses." = "Describes what your mice declare to macOS and over Bluetooth (report sizes, battery, raw descriptor, services), read without sending them anything. Helps add support for battery and lighting. Contains no button presses.";
 "%@ is running low" = "%@ is running low";
 "Battery at %@. Charge it soon so your buttons keep working." = "Battery at %@. Charge it soon so your buttons keep working.";
 
