@@ -19,8 +19,9 @@ STRINGS = ROOT / "Resources/Localization/sv.lproj/Localizable.strings"
 # English strings that reach the UI from ClicksmithCore or the engine through loc(_:).
 EXTRA = ROOT / "Resources/Localization/core-keys.txt"
 
-# Files with no UI text of their own (EngineController's messages are translated where shown).
-SKIP_FILES = {"AppLog.swift", "EngineController.swift"}
+# Files with no UI text of their own (EngineController's messages are translated where shown;
+# MouseHardware's report is English on purpose, its two notification strings are in core-keys.txt).
+SKIP_FILES = {"AppLog.swift", "EngineController.swift", "MouseHardware.swift"}
 SKIP_LINE = re.compile(r"AppLog\.(step|write)|EngineLog|systemName:|systemSymbolName|NSImage\(named|URL\(string|"
                        r"forKey|identifier|Text\(verbatim|setFrameAutosaveName|nameFieldStringValue|"
                        r"DispatchQueue\(label|fatalError|^\s*//|infoDictionaryKey|NSNotification\.Name")

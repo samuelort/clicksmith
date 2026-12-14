@@ -563,3 +563,24 @@ enum SystemSettingsLink {
     static let inputMonitoring = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!
     static let accessibility = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
 }
+
+// MARK: - Battery (3.0)
+
+/// Battery symbol and percent for a wireless mouse; amber at or below the warning level.
+struct BatteryBadge: View {
+    let percent: Int
+    let threshold: Int
+
+    var body: some View {
+        let low = BatteryDisplay.isLow(percent, threshold: threshold)
+        HStack(spacing: 3) {
+            Image(systemName: BatteryDisplay.symbol(percent))
+            Text(percent.formatted(.percent)).monospacedDigit()
+        }
+        .font(.caption)
+        .foregroundStyle(low ? Palette.amber : Color.secondary)
+        .help("Battery \(percent.formatted(.percent))")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Battery \(percent.formatted(.percent))")
+    }
+}

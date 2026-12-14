@@ -70,6 +70,9 @@ final class AppState: ObservableObject {
 
     @Published private(set) var activeLearn: LearnRequest?
     @Published private(set) var learnResult: LearnResult?
+    /// 3.0: battery level of connected wireless mice, by `DeviceInfo.id`, when macOS knows it.
+    @Published private(set) var batteries: [String: Int] = [:]
+    private let batteryWatcher = BatteryWatcher()
 
     let engine = EngineController()
     private var timer: Timer?
@@ -204,6 +207,16 @@ final class AppState: ObservableObject {
         if running != engineRunning { engineRunning = running }
         let installed = engine.isInstalled
         if installed != engineInstalled { engineInstalled = installed }
+        let levels = batteryWatcher.levels(for: connectedMice, settings: config.settings, previous: batteries)
+        if levels != batteries { batteries = levels }
+    }
+
+    func battery(for device: DeviceInfo) -> Int? { device.connected ? batteries[device.id] : nil }
+
+    /// "Rival 3 Wireless Gen 2 · 72 %", or just the name when the level is unknown.
+    func nameWithBattery(_ device: DeviceInfo) -> String {
+        guard let b = battery(for: device) else { return device.name }
+        return "\(device.name) · \(b.formatted(.percent))"
     }
 
     /// The running engine is from another build (e.g. after an update without restart).
