@@ -455,3 +455,16 @@
 "Choose an action for at least one swipe direction." = "Välj en åtgärd för minst en svepriktning.";
 "Add at least two actions to the ring." = "Lägg till minst två åtgärder i ringen.";
 "The ring holds at most eight actions." = "Ringen rymmer högst åtta åtgärder.";
+
+/* 3.0 battery */
+"Battery %@" = "Batteri %@";
+"Warn when a mouse battery is low" = "Varna när musens batteri är lågt";
+"Warn at" = "Varna vid";
+"Battery" = "Batteri";
+"Shown for wireless mice whose level macOS knows, usually over Bluetooth. One notification when the level drops, then not again until the mouse has been charged." = "Visas för trådlösa möss vars nivå macOS känner till, oftast via Bluetooth. En notis när nivån sjunker, sedan inte igen förrän musen har laddats.";
+"Copy Mouse Report" = "Kopiera musrapport";
+"Copied" = "Kopierad";
+"Mouse hardware" = "Musens hårdvara";
+"Describes what your mice declare to macOS (report sizes, battery, raw descriptor), read without sending them anything. Helps add support for battery and lighting. Contains no button presses." = "Beskriver vad dina möss uppger för macOS (rapportstorlekar, batteri, rå beskrivning), läst utan att något skickas till dem. Hjälper till att lägga till stöd för batteri och belysning. Innehåller inga knapptryck.";
+"%@ is running low" = "%@ börjar få slut på batteri";
+"Battery at %@. Charge it soon so your buttons keep working." = "Batteriet är på %@. Ladda snart så att knapparna fortsätter att fungera.";

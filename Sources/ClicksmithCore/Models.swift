@@ -392,6 +392,9 @@ public struct EngineSettings: Codable, Hashable, Sendable {
     /// 3.0 press styles: longest gap for a double press, and how long a hold takes.
     public var doublePressMs: Int
     public var holdMs: Int
+    /// 3.0 battery: warn once when a wireless mouse drops to this level.
+    public var lowBatteryWarning: Bool
+    public var lowBatteryPercent: Int
 
     public init() {
         paused = false
@@ -409,6 +412,8 @@ public struct EngineSettings: Codable, Hashable, Sendable {
         showBuiltInDevices = false
         doublePressMs = 300
         holdMs = 400
+        lowBatteryWarning = true
+        lowBatteryPercent = 15
     }
 
     public var diagnosticModeActive: Bool {
@@ -438,6 +443,8 @@ public struct EngineSettings: Codable, Hashable, Sendable {
         showBuiltInDevices = try c.decodeIfPresent(Bool.self, forKey: .showBuiltInDevices) ?? d.showBuiltInDevices
         doublePressMs = try c.decodeIfPresent(Int.self, forKey: .doublePressMs) ?? d.doublePressMs
         holdMs = try c.decodeIfPresent(Int.self, forKey: .holdMs) ?? d.holdMs
+        lowBatteryWarning = try c.decodeIfPresent(Bool.self, forKey: .lowBatteryWarning) ?? d.lowBatteryWarning
+        lowBatteryPercent = try c.decodeIfPresent(Int.self, forKey: .lowBatteryPercent) ?? d.lowBatteryPercent
     }
 }
 

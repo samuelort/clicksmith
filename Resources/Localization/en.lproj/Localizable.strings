@@ -455,3 +455,16 @@
 "Choose an action for at least one swipe direction." = "Choose an action for at least one swipe direction.";
 "Add at least two actions to the ring." = "Add at least two actions to the ring.";
 "The ring holds at most eight actions." = "The ring holds at most eight actions.";
+
+/* 3.0 battery */
+"Battery %@" = "Battery %@";
+"Warn when a mouse battery is low" = "Warn when a mouse battery is low";
+"Warn at" = "Warn at";
+"Battery" = "Battery";
+"Shown for wireless mice whose level macOS knows, usually over Bluetooth. One notification when the level drops, then not again until the mouse has been charged." = "Shown for wireless mice whose level macOS knows, usually over Bluetooth. One notification when the level drops, then not again until the mouse has been charged.";
+"Copy Mouse Report" = "Copy Mouse Report";
+"Copied" = "Copied";
+"Mouse hardware" = "Mouse hardware";
+"Describes what your mice declare to macOS (report sizes, battery, raw descriptor), read without sending them anything. Helps add support for battery and lighting. Contains no button presses." = "Describes what your mice declare to macOS (report sizes, battery, raw descriptor), read without sending them anything. Helps add support for battery and lighting. Contains no button presses.";
+"%@ is running low" = "%@ is running low";
+"Battery at %@. Charge it soon so your buttons keep working." = "Battery at %@. Charge it soon so your buttons keep working.";

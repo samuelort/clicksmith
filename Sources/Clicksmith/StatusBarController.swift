@@ -58,7 +58,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         host.autoresizingMask = [.width]
         header.view = host
         menu.addItem(header)
-        let mice = state.connectedMice.map(\.name).joined(separator: ", ")
+        let mice = state.connectedMice.map(state.nameWithBattery).joined(separator: ", ")
         menu.addItem(disabled(mice.isEmpty ? String(localized: "Mouse: none connected") : String(localized: "Mouse: \(mice)")))
         menu.addItem(disabled(String(localized: "Buttons: \(state.config.mappings.filter(\.enabled).count.formatted()) active")))
         if let last = state.lastUsedApp, last.profile != nil {

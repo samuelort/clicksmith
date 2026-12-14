@@ -128,6 +128,7 @@ private struct DeviceButtonsPage: View {
         var parts: [String] = []
         if let m = device.manufacturer, !m.isEmpty { parts.append(m) }
         parts.append(device.connected ? transportName(device.transport) : String(localized: "Not connected"))
+        if let b = state.battery(for: device) { parts.append(String(localized: "Battery \(b.formatted(.percent))")) }
         parts.append(String(localized: "\(mappings.count.formatted()) mapped"))
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
